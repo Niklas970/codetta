@@ -4038,6 +4038,17 @@
   "Use a song's cover": "Usar la portada de una canción",
   "Covers in this playlist": "Portadas de esta lista",
   "Use this cover": "Usar esta portada",
-  "Cover changed": "Portada cambiada"
- }
+  "Cover changed": "Portada cambiada",
+    "Playlist order": "Orden de la lista",
+    "As the playlist has them": "Como están en la lista",
+    "Last first": "Del último al primero",
+    "Best first": "Las mejores primero",
+    "Worst first": "Las peores primero",
+    "Save this order": "Guardar este orden",
+    "Save order": "Guardar orden",
+    "Save this order to “{x}”?": "¿Guardar este orden en «{x}»?",
+    "The playlist takes the order you see, here and in your music apps. The old order is replaced.": "La lista adopta el orden que ves, aquí y en tus apps de música. Se sustituye el orden anterior.",
+    "Switch to playlist order to reorder": "Cambia al orden de la lista para reordenar",
+    "Rating": "Valoración"
+  }
 }

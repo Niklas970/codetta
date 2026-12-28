@@ -5901,3 +5901,4 @@ button.pl-cover { cursor: pointer; position: relative; }
 .columns-row button { width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; color: var(--text); cursor: pointer; }
 .columns-row button:hover:not(:disabled) { background: var(--hover); }
 .columns-row button:disabled { opacity: 0.25; cursor: default; }
+.track-row.head .col-play { display: flex; align-items: center; justify-content: center; align-self: center; }

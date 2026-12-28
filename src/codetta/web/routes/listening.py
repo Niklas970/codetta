@@ -1318,7 +1318,8 @@ def register(app, shared) -> None:
             if pl is None:
                 raise HTTPException(404, "That playlist is gone")
             paths, name = pl.paths, pl.name
-            extra = {"cover": playlist_cover_key(pl), "own_cover": pl.id in listening.playlist_cover_keys()}
+            extra = {"cover": playlist_cover_key(pl), "own_cover": pl.id in listening.playlist_cover_keys(),
+                     "ratings": {p: songs[p].rating for p in pl.paths if p in songs and songs[p].rating}}
         else:
             raise HTTPException(404, "Nothing here")
         paths = existing(paths)

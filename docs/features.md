@@ -559,6 +559,10 @@ Home's **Albums** and **Songs** have a chip beside the title that says how they'
 It works as a grid or a list, each page remembers its own, and playing from the list follows the order
 you see. By date added, an album's songs stay together in their own order. What has no date comes last.
 
+A playlist's page has the same kind of chip: **Title**, **Artist**, **Genre**, **Rating**, **Release date** or **Most
+played**. It changes what you see and the order Play follows; **Save this order** makes it the playlist's own,
+music apps included.
+
 ## Smart playlists
 
 A smart playlist has rules instead of songs, and keeps up by itself: favourites you haven't played in a

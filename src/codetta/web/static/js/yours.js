@@ -5,6 +5,7 @@
 
 import { $, ask, dragScroll, drawInBatches, fitCover, h, icon, lookingFor, ownShape, setKids } from "./dom.js";
 import { openCoverView } from "./coverview.js";
+import { playlistSortChip, playlistSorted, sortedPlaylist } from "./playlistsort.js";
 import { animate, animateLater } from "./motion.js";
 import { api } from "./api.js";
 import { TILE, els, first, fmtDuration, fmtMinutes, plural, state, toast } from "./state.js";
@@ -60,6 +61,7 @@ export async function fetchYours(path) {
   if (Array.isArray(d.tracks) && Array.isArray(d.starred)) {
     seedSongs(d.tracks.map((t) => t.path), d.starred);
   }
+  if (view === "playlist") d.tracks = sortedPlaylist(id, d);
   if (view === "mix") {
     return { path, name: d.name, breadcrumbs: [...crumbs(), { name: d.name, path, ui: true }], folders: [], tracks: d.tracks, skipped: 0,
       yours: { view, mix: d, plays: d.plays, starred: d.starred, total: d.total } };
@@ -573,8 +575,10 @@ export function yoursHead(f) {
     const filtered = !!state.filter || state.tagFilters.length > 0;
     tools.push(h("button", { class: "btn primary", type: "button", disabled: !n, onclick: () => playAll(f.tracks) }, icon("play"), "Play"),
       h("button", { class: "btn", type: "button", disabled: n < 2, onclick: () => playAll(f.tracks, true) }, icon("shuffle"), "Shuffle"));
-    tools.push(h("button", { class: `btn${ro.on ? " primary" : ""}`, type: "button", disabled: n < 2 || (filtered && !ro.on),
-      title: filtered ? "Clear the search box and tag filter to reorder" : "Drag songs into a new order",
+    const sorted = playlistSorted(y.id);
+    if (sorted) ro.on = false;
+    tools.push(h("button", { class: `btn${ro.on ? " primary" : ""}`, type: "button", disabled: n < 2 || sorted || (filtered && !ro.on),
+      title: sorted ? "Switch to playlist order to reorder" : filtered ? "Clear the search box and tag filter to reorder" : "Drag songs into a new order",
       onclick: () => { ro.on = !ro.on; ro.id = y.id; renderFolderHead(); renderTracks(); } }, icon("grip"), ro.on ? "Done" : "Reorder"));
     tools.push(h("button", { class: "btn", type: "button", onclick: () => renamePlaylist(y.id, f.name) }, icon("rename"), "Rename"),
       h("button", { class: "btn danger", type: "button", onclick: () => deletePlaylist(y.id, f.name) }, icon("trash"), "Delete"));
@@ -583,10 +587,27 @@ export function yoursHead(f) {
     return h("div", { class: "yours-album-head yours-pl-page" }, coverButton(f), h("div", { class: "yours-album-text" },
       h("h1", { dir: "auto", translate: "no" }, f.name),
       h("p", { class: "yours-album-meta" }, n ? plural(n, "song") : "This playlist is empty. Select songs anywhere and use Add to…"),
-      h("div", { class: "yours-tools" }, tools)));
+      h("div", { class: "yours-tools" }, tools, n > 1 ? playlistSortChip(y.id, f.name, resortPlaylist, savePlaylistOrder) : null)));
   }
   return h("div", { class: "yours-head" }, h("h1", {}, f.name), h("p", {}, n ? plural(n, "song") : "Nothing played yet."),
     tools.length ? h("div", { class: "yours-tools" }, tools) : null);
+}
+
+async function resortPlaylist() {
+  folderCache.delete(state.path);
+  await loadFolder(state.path, { keepScroll: true });
+}
+
+/** Keep the order on screen as the playlist's own. */
+async function savePlaylistOrder() {
+  const f = state.folder;
+  try {
+    yours.summary = await api("PUT", `/api/playlists/${f.yours.id}`, { order: f.tracks.map((t) => t.path) });
+    return true;
+  } catch (err) {
+    toast(err.message, "error");
+    return false;
+  }
 }
 
 // ---- A genre's bio, from Wikipedia (the Wikipedia connection) ------------------------------------------
