@@ -169,10 +169,10 @@ def register(app, shared) -> None:
             return folder, False
 
     @app.get("/api/activity/page")
-    def activity_page(group: Literal["", "tags", "covers", "files", "imports", "problems"] = "",
-                      q: str = Query("", max_length=200), limit: int = Query(50, ge=1, le=1000)) -> dict:
+    def activity_page(group: Literal["", "tags", "genres", "musicbrainz", "covers", "files", "imports", "problems"] = "",
+                      q: str = Query("", max_length=200), limit: int = Query(50, ge=1, le=1000), since: int = Query(0, ge=0)) -> dict:
         """The Activity page: filtered and searched, each entry with the folder it's about."""
-        out = activity.page(group, q, limit)
+        out = activity.page(group, q, limit, since)
         for e in out["entries"]:
             e["folder"], e["here"] = whereabouts(e["files"])
         return out

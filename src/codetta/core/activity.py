@@ -114,9 +114,9 @@ class ActivityLog:
             entries = [self._public(e, undone) for e in self._entries if e["id"] > after_id]
         return list(reversed(entries))[:limit]
 
-    def page(self, group: str = "", q: str = "", limit: int = 50) -> dict[str, Any]:
-        """The Activity page: the newest ``limit`` entries of a group ("tags", "covers", "files", "imports",
-        or "problems": anything that failed, wholly or in part) with every word of ``q`` in them, how many
+    def page(self, group: str = "", q: str = "", limit: int = 50, since: int = 0) -> dict[str, Any]:
+        """The Activity page: the newest ``limit`` entries of a group ("tags", "genres", "musicbrainz", "covers",
+        "files", "imports", or "problems": anything that failed, wholly or in part), from ``since`` (Unix time) on, with every word of ``q`` in them, how many
         there are, and how many each group has for the same words."""
         with self._lock:
             undone = self._undone_ids()
@@ -132,18 +132,24 @@ class ActivityLog:
             out = [GROUPS.get(kinds.get(at, ""), "tags")] if kinds.get(at) != "undo" else []
             return [*out, "problems"] if e.get("errors") or not e.get("ok", True) else out
 
+        def also(e: dict[str, Any]) -> list[str]:  # narrower filters inside Tags
+            out = ["genres"] if any(c.get("key") == "genre" for c in e.get("changes", [])) else []
+            return [*out, "musicbrainz"] if e["kind"] == "musicbrainz" else out
+
         words = q.casefold().split()
-        counts = dict.fromkeys(("tags", "covers", "files", "imports", "problems"), 0)
+        counts = dict.fromkeys(("tags", "genres", "musicbrainz", "covers", "files", "imports", "problems"), 0)
         found = []
         total = 0
         for e in entries:
+            if since and datetime.fromisoformat(e["time"]).timestamp() < since:
+                continue
             if words:
                 text = " ".join([e.get("message", ""), *e.get("files", []),
                                  *(str(c.get(k) or "") for c in e.get("changes", []) for k in ("key", "old", "new"))]).casefold()
                 if not all(w in text for w in words):
                     continue
             total += 1
-            mine = groups(e)
+            mine = [*groups(e), *also(e)]
             for g in mine:
                 counts[g] += 1
             if not group or group in mine:

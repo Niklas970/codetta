@@ -10,14 +10,25 @@ import { fieldLabel } from "./editor.js";
 import { undoEntry } from "./activity.js";
 import { currentLanguage, t as tr } from "./i18n.js";
 
-const PAGE = 50;
-const GROUPS = [["", "All"], ["tags", "Tags"], ["covers", "Covers"], ["files", "Files"], ["imports", "Imports"], ["problems", "Problems"]];
-const EMPTY = { tags: "No tag changes yet.", covers: "No cover changes yet.", files: "No files moved or deleted yet.", imports: "Nothing imported yet." };
-const look = { group: "", q: "", limit: PAGE }; // what's being looked at: kept while the page is open
+const PAGE = 100;
+const GROUPS = [["", "All"], ["tags", "Tags"], ["genres", "Genres"], ["musicbrainz", "MusicBrainz"], ["covers", "Covers"], ["files", "Files"], ["imports", "Imports"], ["problems", "Problems"]];
+const PERIODS = [["all", "All time"], ["today", "Today"], ["week", "7 days"]];
+const EMPTY = { tags: "No tag changes yet.", genres: "No genre changes yet.", musicbrainz: "Nothing matched with MusicBrainz yet.", covers: "No cover changes yet.", files: "No files moved or deleted yet.", imports: "Nothing imported yet." };
+const look = { group: "", period: "all", q: "", limit: PAGE }; // what's being looked at: kept while the page is open
 const open = new Set(); // the entries unfolded
+const openRuns = new Set(); // runs of alike entries unfolded, by their oldest entry
+const RUN = 3; // this many alike in a row share one line
 
 export const activityKey = () => `${YOURS}activity`; // a function: YOURS isn't there yet while modules load
-export const activityQuery = () => `/api/activity/page?group=${look.group}&q=${encodeURIComponent(look.q)}&limit=${look.limit}`;
+export const activityQuery = () => `/api/activity/page?group=${look.group}&q=${encodeURIComponent(look.q)}&limit=${look.limit}&since=${since()}`;
+
+/** Where the chosen period starts, as Unix time (0: all of it). */
+function since() {
+  if (look.period === "all") return 0;
+  const from = day(new Date());
+  if (look.period === "week") from.setDate(from.getDate() - 6);
+  return Math.floor(from.getTime() / 1000);
+}
 
 export const activityHead = () => h("div", { class: "yours-head" }, h("h1", {}, "Activity"),
   h("p", {}, "Every change Codetta made to your files, and a way back from each."));
@@ -88,6 +99,51 @@ function entry(e) {
     body);
 }
 
+/** What kind of entry this is, for folding a run of them into one line (null: it stays on its own). */
+function alike(e) {
+  if (e.errors.length || !e.ok || e.undone) return null; // what needs a look is never folded away
+  if (e.kind === "organize") return "Songs organized";
+  const keys = new Set(e.changes.map((c) => c.key));
+  if (e.kind === "edit") return keys.size === 1 && keys.has("genre") ? "Genre changes" : "Tag edits";
+  return e.kind === "musicbrainz" ? "Matched with MusicBrainz" : null;
+}
+
+function run(label, list) {
+  const id = list.at(-1).id; // newer ones join at the top: the oldest names the run
+  const songs = list.reduce((n, e) => n + e.file_count, 0);
+  const inner = h("ol", { class: "al-run-list", id: `al-run-${id}`, hidden: !openRuns.has(id) });
+  const fill = () => { if (!inner.firstChild) setKids(inner, list.map(entry)); };
+  if (openRuns.has(id)) fill();
+  const time = (e) => new Date(e.time).toLocaleTimeString(currentLanguage(), { hour: "numeric", minute: "2-digit" });
+  const main = h("button", { class: "al-main", type: "button", "aria-expanded": String(openRuns.has(id)), "aria-controls": inner.id, onclick: () => {
+    if (openRuns.has(id)) openRuns.delete(id); else openRuns.add(id);
+    const on = openRuns.has(id);
+    if (on) fill();
+    inner.hidden = !on;
+    main.setAttribute("aria-expanded", String(on));
+  } },
+  thumb(list[0]),
+  h("span", { class: "al-text" },
+    h("span", { class: "al-msg" }, h("span", {}, label), h("span", { class: "al-times", translate: "no" }, `× ${list.length}`)),
+    h("span", { class: "al-sub" }, h("span", {}, plural(songs, "file")), h("span", { translate: "no" }, `${time(list.at(-1))} – ${time(list[0])}`))),
+  h("span", { class: "al-chevron", "aria-hidden": "true" }, icon("chevron")));
+  return h("li", { class: "al-entry al-run" }, h("div", { class: "al-row" }, main), inner);
+}
+
+/** A day's entries, with runs of alike ones folded. */
+function folded(list) {
+  const out = [];
+  for (let i = 0; i < list.length;) {
+    const kind = alike(list[i]);
+    let j = i + 1;
+    while (kind && j < list.length && alike(list[j]) === kind) j += 1;
+    if (j - i >= RUN) out.push(run(kind, list.slice(i, j)));
+    else out.push(...list.slice(i, j).map(entry));
+    i = j;
+  }
+  return out;
+}
+
 let asked = 0;
 let timer = null;
 
@@ -107,6 +163,8 @@ function draw(d) {
   setKids(box.querySelector(".al-groups"), GROUPS.filter(([g]) => !g || g === look.group || d.counts[g]).map(([g, label]) =>
     h("button", { type: "button", "aria-pressed": String(look.group === g), onclick: () => { look.group = g; look.limit = PAGE; look_again(); } },
       h("span", {}, label), h("span", { class: "al-count", translate: "no" }, (g ? d.counts[g] : d.all).toLocaleString(currentLanguage())))));
+  setKids(box.querySelector(".al-periods"), PERIODS.map(([p, label]) =>
+    h("button", { type: "button", "aria-pressed": String(look.period === p), onclick: () => { look.period = p; look.limit = PAGE; look_again(); } }, h("span", {}, label))));
   const days = [];
   for (const e of d.entries) {
     const name = dayName(new Date(e.time));
@@ -114,7 +172,7 @@ function draw(d) {
     days.at(-1).list.push(e);
   }
   setKids(box.querySelector(".al-list"),
-    days.map((x) => h("section", {}, h("h2", { class: "al-day" }, x.name), h("ol", {}, x.list.map(entry)))),
+    days.map((x) => h("section", {}, h("h2", { class: "al-day" }, x.name), h("ol", {}, folded(x.list)))),
     d.entries.length ? null : h("div", { class: "empty" },
       h("strong", {}, look.q ? "Nothing matches" : "Nothing here yet"),
       h("span", {}, look.q ? "Try fewer or different words." : EMPTY[look.group] || "Edit a tag, change a cover or import some music, and it shows up here.")),
@@ -135,7 +193,8 @@ export function renderActivityPage(f) {
       timer = setTimeout(() => { look.q = box.value.trim(); look.limit = PAGE; look_again(); }, 200);
     });
     setKids(els.folders, h("div", { class: "al" },
-      h("div", { class: "al-tools" }, h("div", { class: "order-toggle al-groups", role: "group", "aria-label": "Show" }), box),
+      h("div", { class: "al-tools" }, h("div", { class: "order-toggle al-groups", role: "group", "aria-label": "Show" }),
+        h("div", { class: "order-toggle al-groups al-periods", role: "group", "aria-label": "Period" }), box),
       h("div", { class: "al-list" })));
   }
   asked += 1; // an answer still on its way is older than this one

@@ -5902,3 +5902,7 @@ button.pl-cover { cursor: pointer; position: relative; }
 .columns-row button:hover:not(:disabled) { background: var(--hover); }
 .columns-row button:disabled { opacity: 0.25; cursor: default; }
 .track-row.head .col-play { display: flex; align-items: center; justify-content: center; align-self: center; }
+
+/* Activity: the period beside the kinds, and runs of alike entries folded into one line. */
+.al-times { margin-left: 8px; color: var(--spot); }
+.al-run-list { margin: 0 0 6px; padding-left: 28px; }

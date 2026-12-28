@@ -33,7 +33,7 @@ def page(c, **kw):
 
 def test_the_page_says_what_where_and_how_many(client):
     c = client
-    assert page(c) == {"entries": [], "found": 0, "all": 0, "counts": {"tags": 0, "covers": 0, "files": 0, "imports": 0, "problems": 0}}
+    assert page(c) == {"entries": [], "found": 0, "all": 0, "counts": {"tags": 0, "genres": 0, "musicbrainz": 0, "covers": 0, "files": 0, "imports": 0, "problems": 0}}
     c.patch("/api/tracks", json={"paths": [f"{A}/01.flac", f"{A}/02.flac"], "changes": {"genre": ["Shoegaze"]}}).raise_for_status()
     c.post("/api/files/delete", json={"paths": [f"{A}/02.flac"]}).raise_for_status()
     d = page(c)
@@ -67,3 +67,13 @@ def test_problems_and_kinds_from_other_versions():
 def test_bad_questions_are_turned_down(client):
     for bad in ({"group": "secrets"}, {"limit": 0}, {"limit": 5000}, {"q": "x" * 300}):
         assert client.get("/api/activity/page", params=bad).status_code == 422
+
+
+def test_narrower_filters_and_the_period(client):
+    c = client
+    c.patch("/api/tracks", json={"paths": [f"{A}/01.flac"], "changes": {"genre": ["Shoegaze"]}}).raise_for_status()
+    c.patch("/api/tracks", json={"paths": [f"{A}/01.flac"], "changes": {"title": ["New"]}}).raise_for_status()
+    assert page(c)["counts"]["genres"] == 1
+    assert [e["kind"] for e in page(c, group="genres")["entries"]] == ["edit"]
+    assert page(c, since=1)["found"] == 2
+    assert page(c, since=4_000_000_000)["found"] == 0

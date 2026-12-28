@@ -4049,6 +4049,14 @@
     "Save this order to “{x}”?": "¿Guardar este orden en «{x}»?",
     "The playlist takes the order you see, here and in your music apps. The old order is replaced.": "La lista adopta el orden que ves, aquí y en tus apps de música. Se sustituye el orden anterior.",
     "Switch to playlist order to reorder": "Cambia al orden de la lista para reordenar",
-    "Rating": "Valoración"
+    "Rating": "Valoración",
+    "Songs organized": "Canciones organizadas",
+    "Tag edits": "Ediciones de etiquetas",
+    "Genre changes": "Cambios de género",
+    "Matched with MusicBrainz": "Identificadas con MusicBrainz",
+    "7 days": "7 días",
+    "Period": "Periodo",
+    "No genre changes yet.": "Aún no hay cambios de género.",
+    "Nothing matched with MusicBrainz yet.": "Aún no se ha identificado nada con MusicBrainz."
   }
 }
