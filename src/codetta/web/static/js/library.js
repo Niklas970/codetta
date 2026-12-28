@@ -130,11 +130,12 @@ export async function careSettings() {
   await loadCare();
   const pick = careChoices(care?.mode || "off");
   const genres = h("input", { type: "checkbox", checked: !!care?.genres });
+  const perSong = h("input", { type: "checkbox", checked: !!care?.per_song });
   const save = h("button", { class: "btn primary", type: "button" }, "Save");
   save.addEventListener("click", async () => {
     if (pick.value() === "full" && care?.mode !== "full" && !(await previewFullCare())) return;
     save.disabled = true;
-    try { care = await api("PUT", "/api/library-care", { mode: pick.value(), paused: false, genres: genres.checked }); toast("Saved", "success"); }
+    try { care = await api("PUT", "/api/library-care", { mode: pick.value(), paused: false, genres: genres.checked, per_song: perSong.checked }); toast("Saved", "success"); }
     catch (err) { toast(err.message, "error"); }
     finally { save.disabled = false; }
     updateCareSlot();
@@ -142,9 +143,12 @@ export async function careSettings() {
   return h("div", { class: "set-pad" },
     h("p", { class: "hint set-lead" }, "Codetta goes through your music one album at a time. It only changes an album when it's sure it found the right one, and you can undo anything in Activity."),
     pick.box,
+    h("label", { class: "choice" }, perSong, h("span", { class: "choice-body" },
+      h("span", { class: "choice-title" }, "Match each song on its own"),
+      h("span", { class: "choice-sub" }, "For folders of single songs. Each may get the album tags of a different release."))),
     h("label", { class: "choice" }, genres, h("span", { class: "choice-body" },
       h("span", { class: "choice-title" }, "Also add missing genres"),
-      h("span", { class: "choice-sub" }, "From MusicBrainz, then Discogs if it's connected. Genres you have stay; next to a plain “Electronic” the finer style is added."))),
+      h("span", { class: "choice-sub" }, "From MusicBrainz, then Discogs and Last.fm if connected, then your other songs by the artist. Genres you have stay; next to a plain “Electronic” the finer style is added."))),
     h("div", { class: "set-actions" }, save));
 }
 

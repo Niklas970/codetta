@@ -114,6 +114,14 @@ function changed(d, { reload = true } = {}) {
 
 // ---- Audio quality badges (Settings → Listening; this browser remembers) ------------------------------
 
+const GENRE_KEY = "codetta-genre-column";
+export function genreColumnOn() {
+  try { return localStorage.getItem(GENRE_KEY) === "on"; } catch { return false; }
+}
+export function setGenreColumnOn(on) {
+  try { localStorage.setItem(GENRE_KEY, on ? "on" : "off"); } catch { /* private mode */ }
+}
+
 const BADGES_KEY = "codetta-quality-badges";
 let cachedBadges = null;
 window.addEventListener("storage", (e) => { if (e.key === BADGES_KEY || e.key === null) cachedBadges = null; });

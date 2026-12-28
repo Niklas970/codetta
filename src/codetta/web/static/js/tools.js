@@ -28,7 +28,7 @@ import { albumBackdrop } from "./albumbg.js";
 import { pickImport, quickImportFolder } from "./files.js";
 import { scrubber } from "./scrubber.js";
 import { loadPopular, popularStar } from "./popular.js";
-import { badgesOn, markPlace, qualityBadge, scrobbleItem, yoursLink, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, reordering, yoursHead, yoursView } from "./yours.js";
+import { badgesOn, genreColumnOn, markPlace, qualityBadge, scrobbleItem, yoursLink, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, reordering, yoursHead, yoursView } from "./yours.js";
 import { renderYoursStats } from "./stats.js";
 import { activityKey, renderActivityPage } from "./activitypage.js";
 import { heartButton } from "./hearts.js";
@@ -741,6 +741,7 @@ export function renderTracks() {
     h("div", {}, "Title"),
     h("div", { class: "col-artist" }, "Artist"),
     h("div", { class: "col-album" }, "Album"),
+    genreColumnOn() ? h("div", { class: "col-genre" }, "Genre") : null,
     h("div", { class: "col-fmt" }, "Format"),
     h("div", { class: "col-dur" }, "Time"),
     h("div", { class: "col-play" }),
@@ -767,8 +768,9 @@ export function renderTracks() {
   els.tracks.classList.toggle("album-view", albumView); // on a phone: number, title and time, and a tap plays
   els.tracks.classList.toggle("in-home", !!f.yours); // every song's heart shows beside its title
   const col = (show, width) => (show ? [width] : []);
+  const genreCol = col(genreColumnOn(), "minmax(0, 1.2fr)");
   const cols = (withAlbum) => ["44px", "40px", ...col(!oneAlbum, "48px"), "minmax(0, 2.2fr)", ...col(!sameArtist, "minmax(0, 1.4fr)"),
-    ...col(!oneAlbum && withAlbum, "minmax(0, 1.4fr)"), ...col(!oneFormat, "76px"), `${60 + marksWidth()}px`, "56px"].join(" ");
+    ...col(!oneAlbum && withAlbum, "minmax(0, 1.4fr)"), ...genreCol, ...col(!oneFormat, "76px"), `${60 + marksWidth()}px`, "56px"].join(" ");
   els.tracks.style.setProperty("--cols", cols(true));
   els.tracks.style.setProperty("--cols-mid", cols(false));
 
@@ -897,6 +899,7 @@ function trackRow(t, { oneAlbum, albumArtist, disc, editing }) {
       title ? h("span", { class: "fname", translate: "no", dir: "auto" }, t.name) : null), // the file itself, at a glance
     h("div", { class: "col-artist", translate: t.error ? null : "no" }, t.error ? t.error : artist ? artistButton(artist, t.tags.artist || []) : ""),
     h("div", { class: "col-album", translate: "no" }, album),
+    genreColumnOn() ? h("div", { class: "col-genre", translate: "no", title: (t.tags.genre || []).join(", ") }, (t.tags.genre || []).join(", ")) : null,
     h("div", { class: "col-fmt" }, t.format ? h("span", { class: "badge" }, fmtLabel(t.format)) : ""),
     h("div", { class: `col-dur${marks.right.length ? " has-marks" : ""}` }, marks.right.length ? h("span", { class: "row-marks" }, marks.right) : null,
       h("span", { class: "dur-text" }, fmtDuration(t.duration))),

@@ -263,7 +263,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         min_interval=0 if mb_mirror else 1.0,  # musicbrainz.org allows one request a second
     )
     def catalog_fetch(url: str):
-        service = "Deezer" if "deezer" in url else "ListenBrainz" if "listenbrainz" in url else "iTunes"
+        service = "Deezer" if "deezer" in url else "ListenBrainz" if "listenbrainz" in url else "Last.fm" if "audioscrobbler" in url else "iTunes"
         return http_get_json(url, user_agent, max_bytes=MAX_MB_BYTES, service=service)
 
     discogs_token = DiscogsToken(settings.config_dir / "discogs.json", settings.discogs_token)

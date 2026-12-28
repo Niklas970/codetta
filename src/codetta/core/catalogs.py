@@ -46,6 +46,7 @@ def deezer_artist(fetch: Callable[[str], object], name: str, lenient: bool = Fal
     return top[0] if lenient and top else None
 ITUNES_API = "https://itunes.apple.com"
 SOURCES = ("deezer", "itunes", "discogs")
+LASTFM_API = "https://ws.audioscrobbler.com/2.0/"
 Fetcher = Callable[[str], object]  # url -> parsed JSON (or None)
 
 
@@ -186,6 +187,16 @@ class Catalogs:
             if any(genre_key(discogs_mod.clean_name(n)) == want for n in names if n.strip()):
                 hits.append(r)
         return common_styles([r.get("style") or [] for r in hits]) or common_styles([r.get("genre") or [] for r in hits])
+
+    def lastfm_tags(self, title: str, artist: str, api_key: str) -> list[dict]:
+        """Last.fm's top tags for a song ({"name", "count"}), when Last.fm is on and has a key."""
+        if not (title and artist and api_key and self.enabled("lastfm")):
+            return []
+        q = urllib.parse.urlencode({"method": "track.gettoptags", "artist": artist, "track": title,
+                                    "autocorrect": "1", "api_key": api_key, "format": "json"})
+        data = self.fetch(f"{LASTFM_API}?{q}") or {}
+        tags = (data.get("toptags") or {}).get("tag") or []
+        return [t for t in tags if isinstance(t, dict)]
 
     def _deezer_search(self, album: str, artist: str, limit: int) -> list[dict]:
         parts = [f'album:"{album}"' if album else "", f'artist:"{artist}"' if artist else ""]

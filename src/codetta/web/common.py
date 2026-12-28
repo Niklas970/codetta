@@ -83,7 +83,9 @@ class Settings:
     inbox_dir: Path | None = None  # a downloads folder outside the library (e.g. slskd's), used as "@inbox"
     inbox_settle_seconds: float = 120  # wait this long after a file changes (downloads still arriving)
     slskd_poll_seconds: float = 4  # how often a Soulseek request under way is checked on
+    care_retry_seconds: float = 60.0  # before Auto-match asks a busy service again
     care_pause_seconds: float = 2  # Library care: the pause between albums (online lookups are rate limited)
+    care_retry_seconds: float = 60  # Auto-match: the wait before asking a busy service again
     index_workers: int = 0  # processes that help a big index scan (0: one fewer than the CPUs, up to 4)
     update_repo: str = DEFAULT_REPO
     allowed_hosts: tuple[str, ...] = ()  # empty = answer to any host name
@@ -726,6 +728,7 @@ class LibraryCareIn(BaseModel):
     mode: Literal["off", "tags", "full"] | None = None
     paused: bool | None = None
     genres: bool | None = None  # also fill in missing genres
+    per_song: bool | None = None  # match each song on its own
 
 
 class LibraryCareIgnoreIn(BaseModel):
@@ -840,6 +843,7 @@ class MBSearchIn(MBTarget):
     release: str = Field("", max_length=500)  # a release link or ID instead of a search
     # "auto": MusicBrainz first, Deezer / iTunes when it has nothing good. Or just one of those two.
     source: Literal["auto", "deezer", "itunes", "discogs"] = "auto"
+    song: bool = False  # one file: look for the song itself, even when it has an album tag
 
 
 class MBProposalIn(MBTarget):

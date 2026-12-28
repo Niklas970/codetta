@@ -1,11 +1,13 @@
 """Auto-match's "Also add missing genres": only ever adds, from the release or Discogs, undoably."""
 
 import shutil
+import time
 
 from fastapi.testclient import TestClient
 
 from codetta.core import genrefill
 from codetta.core.engine import MetadataEngine
+from codetta.core.providers import ProviderError
 from codetta.web.app import Settings, create_app
 from tests.conftest import FIXTURES_DIR
 from tests.test_librarycare import wait_done
@@ -51,7 +53,6 @@ def test_auto_match_adds_genres_to_unmatched_songs_and_can_undo(album_dir, tmp_p
     with TestClient(app) as c:
         c.post("/api/auth/setup", json={"username": "owner", "password": PASSWORD})
         c.put("/api/connections", json={"enabled": {"musicbrainz": True, "discogs": True}})
-        import time
         while c.get("/api/library-health/summary").json()["indexing"]:
             time.sleep(0.05)
 
@@ -70,3 +71,60 @@ def test_auto_match_adds_genres_to_unmatched_songs_and_can_undo(album_dir, tmp_p
         assert entry["can_undo"]
         assert c.post(f"/api/activity/{entry['id']}/undo").status_code == 200
         assert genre(bare) == [] and genre(broad) == ["Electronic"]
+
+
+def test_artists_own_genres_and_lastfm_tags():
+    assert genrefill.artist_genres([["Hardstyle"], ["Hardstyle"], [], ["Electronic"]]) == ["Hardstyle"]
+    assert genrefill.artist_genres([["Hardstyle"]]) == []  # one song is not enough
+    assert genrefill.artist_genres([["Rock"], ["Pop"]]) == []  # they don't agree
+    tags = [{"name": "seen live", "count": 100}, {"name": "hardstyle", "count": 80}, {"name": "trance", "count": 3}]
+    assert genrefill.known_tags(tags, {"hardstyle": "Hardstyle", "trance": "Trance"}) == ["Hardstyle"]
+
+
+def start(album_dir, tmp_path, **kwargs):  # noqa: F811
+    settings = dict(music_dir=album_dir, config_dir=tmp_path / "config", care_pause_seconds=0.01,
+                    care_retry_seconds=0.05)
+    app = create_app(Settings(**settings), fetch_art=lambda url: None, **{"fetch_mb": FakeMB(), **kwargs})
+    c = TestClient(app)
+    c.__enter__()
+    c.post("/api/auth/setup", json={"username": "owner", "password": PASSWORD})
+    c.put("/api/connections", json={"enabled": {"musicbrainz": True}})
+    while c.get("/api/library-health/summary").json()["indexing"]:
+        time.sleep(0.05)
+    return c
+
+
+def test_an_artists_other_songs_fill_what_nothing_online_knows(album_dir, tmp_path):  # noqa: F811
+    bare = song(album_dir, "a.flac")
+    for name in ("b.flac", "c.flac"):
+        song(album_dir, name, genre="Hardstyle")
+    c = start(album_dir, tmp_path)
+    c.put("/api/library-care", json={"mode": "tags", "genres": True})
+    wait_done(c)
+    assert c.get("/api/track", params={"path": bare}).json()["tags"]["genre"] == ["Hardstyle"]
+    c.__exit__(None, None, None)
+
+
+def test_a_busy_service_is_asked_again(album_dir, tmp_path):  # noqa: F811
+    fake, calls = FakeMB(), []
+
+    def busy_once(url):
+        calls.append(url)
+        if len(calls) == 1:
+            raise ProviderError("MusicBrainz is busy right now. Try again in a moment.")
+        return fake(url)
+
+    c = start(album_dir, tmp_path, fetch_mb=busy_once)
+    c.put("/api/library-care", json={"mode": "tags"})
+    d = wait_done(c, timeout=40)
+    assert d["counts"]["tagged"] == 1 and d["counts"]["error"] == 0
+    c.__exit__(None, None, None)
+
+
+def test_each_song_on_its_own_is_a_saved_choice(album_dir, tmp_path):  # noqa: F811
+    c = start(album_dir, tmp_path)
+    d = c.put("/api/library-care", json={"mode": "tags", "per_song": True}).json()
+    assert d["per_song"] is True
+    d = wait_done(c)
+    assert d["done"] == d["total"]
+    c.__exit__(None, None, None)

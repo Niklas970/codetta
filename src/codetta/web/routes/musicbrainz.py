@@ -242,7 +242,7 @@ def register(app, shared) -> None:
         # One loose song with no album tag (a single download, a YouTube rip): look for the song,
         # not an album, and offer the album it's from. Junk like "(Official Audio)" is cleaned off.
         song = None
-        if len(infos) == 1 and not album and not body.release.strip() and not current:
+        if len(infos) == 1 and (body.song or not album) and not body.release.strip() and not current:
             f = infos[0]
             t, a = clean_title(f.title), clean_artist(f.artist or f.albumartist)
             if not t:

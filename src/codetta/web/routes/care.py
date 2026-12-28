@@ -9,7 +9,9 @@ from fastapi import HTTPException, Query
 from codetta.core.library import is_special
 from codetta.core import librarycare as care_mod
 from codetta.core.engine import MetadataError
-from codetta.core.genrefill import merged, wants_genre
+from codetta.core.genrefill import artist_genres, known_tags, merged, parts, wants_genre
+from codetta.core.genres import genre_key
+from codetta.core.lastfm import LastfmApp
 from codetta.core.library import LibraryPathError, audio_files
 from codetta.core.musicbrainz import album_tags, clean_artist, clean_title, song_from_name
 from codetta.core.organize import load_pattern
@@ -23,6 +25,9 @@ from codetta.web.common import (
     OrganizeIn,
     log,
 )
+
+
+BUSY_TRIES = 3
 
 
 def register(app, shared) -> None:
@@ -63,10 +68,10 @@ def register(app, shared) -> None:
             folders.add(parent)
         return sorted(folders)
 
-    def care_match(paths: list[str]) -> tuple[str, str, str, bool]:
+    def care_match(paths: list[str], song: bool = False) -> tuple[str, str, str, bool]:
         """Match one album (or one loose song) and tag it if Codetta is sure.
         Returns (status, note for people, title, tagged)."""
-        found = mb_search(MBSearchIn(paths=paths))
+        found = mb_search(MBSearchIn(paths=paths, song=song))
         cands = found["candidates"]
         if not cands:
             return care_mod.REVIEW, "Couldn't find it online", "", False
@@ -88,18 +93,42 @@ def register(app, shared) -> None:
             try:
                 known[release_id] = album_tags(get_release(release_id)).get("genre") or []
             except (HTTPException, ProviderError):
-                known[release_id] = []  # MusicBrainz is busy or off: Discogs may still know
+                known[release_id] = []  # MusicBrainz is busy or off: the other sources may still know
         return known[release_id]
 
-    def care_genres(paths: list[str]) -> int:
-        """Fill in missing genres: from the matched release, else from Discogs by song. Only adds
-        (see core/genrefill.py), as one undoable change. Returns how many songs failed."""
+    def library_genres() -> tuple[dict[str, list[list[str]]], dict[str, str]]:
+        """From the index: each artist's songs' genre tags, and every genre's spelling by its key."""
+        by_artist: dict[str, list[list[str]]] = {}
+        spelled: dict[str, str] = {}
+        paths = list(lib_index.iter_paths())
+        for i in range(0, len(paths), 500):
+            for _, _, track in lib_index.stored(paths[i:i + 500]).values():
+                tags = track.get("tags") or {}
+                values = tags.get("genre") or []
+                for g in parts(values):
+                    spelled.setdefault(genre_key(g), g)
+                key = artist_key(tags)
+                if key:
+                    by_artist.setdefault(key, []).append(values)
+        return by_artist, spelled
+
+    def artist_key(tags: dict) -> str:
+        name = clean_artist((tags.get("artist") or tags.get("albumartist") or [""])[0])
+        key = genre_key(name) if name else ""
+        return "" if key in ("variousartists", "unknownartist", "unknown") else key
+
+    def fill_genres(paths: list[str], stop=lambda: False, online: bool = True, own: bool = False) -> int:
+        """Fill in missing genres (only adds, see core/genrefill.py), as one undoable change:
+        with ``online``, from the matched release, else Discogs, else Last.fm; with ``own``, else
+        what the artist's other songs here agree on. Returns how many songs failed."""
         releases: dict[str, list[str]] = {}
         done: dict[str, dict] = {}
         failed: list[dict] = []
+        index: tuple | None = None
+        lastfm_key = LastfmApp(settings.config_dir, settings.lastfm_key, settings.lastfm_secret).key
         with engine.batch() as wb:
             for rel in paths:
-                if care.mode == "off" or care.paused:
+                if stop():
                     break
                 try:
                     target = library.resolve(rel)
@@ -108,15 +137,26 @@ def register(app, shared) -> None:
                     if not wants_genre(old):
                         continue
                     first = lambda k: (tags.get(k) or [""])[0]
-                    rid = first("musicbrainz_albumid")
-                    new = merged(old, release_genres(rid, releases)) if rid else old
-                    if wants_genre(new):
+                    new = old
+                    if online:
+                        rid = first("musicbrainz_albumid")
+                        if rid:
+                            new = merged(old, release_genres(rid, releases))
                         title, artist = clean_title(first("title")), clean_artist(first("artist") or first("albumartist"))
                         if not (title and artist):
                             guess_title, guess_artist = song_from_name(rel)
                             title, artist = title or guess_title, artist or guess_artist
-                        new = merged(new, catalogs.discogs_genres(title, artist))
-                    if new == merged(old, []):
+                        if wants_genre(new):
+                            new = merged(new, catalogs.discogs_genres(title, artist))
+                        if wants_genre(new) and lastfm_key:
+                            tagged = catalogs.lastfm_tags(title, artist, lastfm_key)
+                            if tagged:
+                                index = index or library_genres()
+                                new = merged(new, known_tags(tagged, index[1]))
+                    if own and wants_genre(new):
+                        index = index or library_genres()
+                        new = merged(new, artist_genres(index[0].get(artist_key(tags), [])))
+                    if new == old or new == merged(old, []):
                         continue
                     meta = engine.update_tags(target, {"genre": new}, batch=wb)
                     done[rel] = {"before": {"genre": old}, "after": {"genre": meta.tags.get("genre", [])}}
@@ -132,6 +172,23 @@ def register(app, shared) -> None:
             )
             lib_index.mark_dirty(done)
         return len(failed)
+
+    def care_stopped() -> bool:
+        return care.mode == "off" or care.paused
+
+    def care_genres(paths: list[str]) -> int:
+        return fill_genres(paths, stop=care_stopped)
+
+    def care_artist_pass() -> None:
+        """Once every album has had its turn: what's still without a genre takes the artist's."""
+        try:
+            todo = []
+            for folder in care_album_folders():
+                if (care.albums.get(folder) or {}).get("status") != care_mod.IGNORED:
+                    todo += audio_files(library, folder, False, 500)
+            fill_genres(todo, stop=care_stopped, online=False, own=True)
+        except Exception as exc:  # noqa: BLE001 - the run still finishes
+            log.warning("Auto-match: genres by artist: %s", exc)
 
     def care_one(folder: str) -> None:
         if library.in_readonly_library(folder):
@@ -151,7 +208,8 @@ def register(app, shared) -> None:
         matched = all(first(p, "musicbrainz_albumid") for p in paths)
         online = connections.enabled("musicbrainz") or catalogs.available()
         albums = {first(p, "album").casefold() for p in paths}
-        loose = len(paths) > 1 and (len(albums) > 1 or albums == {""})  # songs from different albums
+        # Songs from different albums, or "match each song on its own".
+        loose = care.per_song or (len(paths) > 1 and (len(albums) > 1 or albums == {""}))
         ids = {first(p, "musicbrainz_albumid") for p in paths}
         status, note, title, tagged = care_mod.SKIPPED, "", "", paths if matched else []
         if not matched and not online:
@@ -163,7 +221,7 @@ def register(app, shared) -> None:
                 if first(p, "musicbrainz_albumid"):
                     tagged.append(p)
                     continue
-                *_, ok = care_match([p])
+                *_, ok = care_match([p], song=care.per_song)
                 if ok:
                     tagged.append(p)
             status = care_mod.TAGGED if len(tagged) == len(paths) else care_mod.REVIEW
@@ -238,6 +296,7 @@ def register(app, shared) -> None:
         care.record(folder, status, note, title)
 
     def care_run() -> None:
+        tries: dict[str, int] = {}  # folder -> times an online service didn't answer
         try:
             while care.mode != "off" and not care.paused:
                 if not lib_index.status().ready:  # the first scan comes first
@@ -249,6 +308,18 @@ def register(app, shared) -> None:
                 care_worker["albums"], care_worker["at"] = albums, time.monotonic()
                 todo = [f for f in albums if f not in care.albums]
                 if not todo:
+                    busy = [f for f, n in tries.items()
+                            if n < BUSY_TRIES and (care.albums.get(f) or {}).get("status") == care_mod.ERROR]
+                    if busy:  # MusicBrainz and friends are often busy for a minute: ask again
+                        if care_wake.wait(settings.care_retry_seconds):
+                            care_wake.clear()
+                            if care_stopped():
+                                return
+                        for f in busy:
+                            care.forget(f)
+                        continue
+                    if care.genres and care.finished is None:
+                        care_artist_pass()
                     if care.started is None:  # nothing left (say, every album dismissed): a run that's already done
                         care.begin()
                     care.end()
@@ -263,6 +334,10 @@ def register(app, shared) -> None:
                         care_one(folder)
                     except HTTPException as exc:
                         care.record(folder, care_mod.ERROR, str(exc.detail))
+                        if isinstance(exc.__cause__, ProviderError):
+                            tries[folder] = tries.get(folder, 0) + 1
+                            if care.genres and tries[folder] >= BUSY_TRIES:  # no match, but a genre still can be had
+                                care_genres(audio_files(library, folder, False, 500))
                     except Exception as exc:  # noqa: BLE001 - one album never stops the rest
                         log.warning("Auto-match: %s: %s", folder, exc)
                         care.record(folder, care_mod.ERROR, "Something went wrong with this album")
@@ -307,7 +382,7 @@ def register(app, shared) -> None:
     def set_library_care(body: LibraryCareIn) -> dict:
         """Choose how Codetta looks after the library (off / tags / full), or pause and resume."""
         require_library()
-        care.set(body.mode, body.paused, body.genres)
+        care.set(body.mode, body.paused, body.genres, body.per_song)
         care_worker["gen"] += 1
         care_wake.set()  # a running pass notices right away
         if care.mode != "off" and not care.paused:
@@ -377,4 +452,4 @@ def register(app, shared) -> None:
             care_start()
         return care_out()
 
-    shared.share(care=care)
+    shared.share(care=care, fill_genres=fill_genres)

@@ -12,7 +12,7 @@ import { layoutChoice, setLayout } from "./appmode.js";
 import { setYoursMenu, yoursMenu } from "./files.js";
 import { isPhone, folderView, setFolderView } from "./tools.js";
 import { setAdvanced, stopLogPolling } from "./editor.js";
-import { MARK_PLACES, badgesOn, markPlace, setBadgesOn, setMarkPlace } from "./yours.js";
+import { MARK_PLACES, badgesOn, genreColumnOn, markPlace, setBadgesOn, setGenreColumnOn, setMarkPlace } from "./yours.js";
 import { folderCache } from "./browse.js";
 import { AUTOPLAY_MODES, autoplayMode, autoplayModes, autoplayOn, setAutoplay, setAutoplayMode } from "./player.js";
 import { MOTION_MODES, motionMode, motionModes, setMotionMode } from "./motion.js";
@@ -173,6 +173,8 @@ function drawListening() {
     row("Audio quality badges", "On an album's page in Home: Hi-Res, Lossless, or the format and bitrate (like MP3 320), for the album and each song.",
       toggle(badgesOn(), setBadgesOn), { keys: "audio quality badges hi-res hires lossless bitrate flac mp3 format" }),
     // Each mark on its own: beside the title (Apple Music's way) or lined up on the right by the time.
+    row("Genre column", "A genre column in the Library's and Home's song lists, on wide enough screens.",
+      toggle(genreColumnOn(), setGenreColumnOn), { keys: "genre column song list table" }),
     row("Hearts in song lists", "Beside the title, or lined up on the right by the time.",
       segmented("Hearts in song lists", MARK_PLACES, markPlace("heart"), (v) => setMarkPlace("heart", v)),
       { keys: "heart favourite song row position right column title align" }),

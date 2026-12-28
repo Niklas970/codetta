@@ -217,6 +217,8 @@ def register(app, shared) -> None:
                 why = next((r["error"] for r in res["results"] if not r["ok"] and r.get("error")), "")
                 if why:
                     notes.append(why)
+        if inbox.settings.genres and not notes:
+            shared.fill_genres(g.paths, own=True)  # what MusicBrainz didn't have: Discogs, Last.fm, the artist
         if old and not notes:
             aside = set_aside(old["folder"], old.get("paths"))
             notes.extend(aside["problems"])

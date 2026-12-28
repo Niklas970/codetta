@@ -524,7 +524,7 @@ dialog.sheet.small { width: min(420px, calc(100vw - 32px)); }
 .tracks.one-album .col-art, .tracks.one-album .col-album, .tracks.one-format .col-fmt, .tracks.same-artist .col-artist { display: none; }
 .track-row .col-title { font-weight: 600; }
 .track-row .col-title .untitled { color: var(--muted); font-weight: 400; font-style: italic; }
-.track-row .col-artist, .track-row .col-album { color: var(--muted); }
+.track-row .col-artist, .track-row .col-album, .track-row .col-genre { color: var(--muted); }
 .track-row .sub { display: none; }
 
 /* Album-art thumbnail on each track */
@@ -549,7 +549,7 @@ dialog.sheet.small { width: min(420px, calc(100vw - 32px)); }
 .track-row > *, .track-row .main, .track-row .sub, .folder-name, .editor-title h2, .editor-title p,
 .act-msg, .preview-item .name, .crumbs a, .filter-chip > span { unicode-bidi: plaintext; }
 /* ...but columns stay aligned to one edge, whatever the script. */
-.track-row .col-title, .track-row .col-artist, .track-row .col-album, .folder-name, .act-msg { text-align: left; }
+.track-row .col-title, .track-row .col-artist, .track-row .col-album, .track-row .col-genre, .folder-name, .act-msg { text-align: left; }
 .skipped-note { color: var(--warning); cursor: help; }
 .track-row:not(.head) { cursor: pointer; }
 /* Rows off-screen are skipped for layout and painting until scrolled to:
@@ -1549,7 +1549,7 @@ dialog.sheet.closing::backdrop { animation: fade-out 150ms ease forwards; }
   .track-row:not(.head) { contain-intrinsic-size: auto 62px; }
   .row-group { contain-intrinsic-size: auto calc(var(--n, 20) * 62px); }
   .track-row.head { display: none; }
-  .track-row .col-num, .track-row .col-artist, .track-row .col-album, .track-row .col-fmt { display: none; }
+  .track-row .col-num, .track-row .col-artist, .track-row .col-album, .track-row .col-genre, .track-row .col-fmt { display: none; }
   .track-row .col-title { white-space: normal; padding-top: 8px; padding-bottom: 8px; }
   .track-row .col-title .main { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .track-row .sub { display: block; font-size: 13px; color: var(--muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
