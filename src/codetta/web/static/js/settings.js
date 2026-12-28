@@ -12,7 +12,7 @@ import { layoutChoice, setLayout } from "./appmode.js";
 import { setYoursMenu, yoursMenu } from "./files.js";
 import { isPhone, folderView, setFolderView } from "./tools.js";
 import { setAdvanced, stopLogPolling } from "./editor.js";
-import { COLUMNS, MARK_PLACES, badgesOn, columnFr, columnWidth, genreColumnOn, rateColumnOn, setColumnWidth, setRateColumnOn, markPlace, setBadgesOn, setGenreColumnOn, setMarkPlace } from "./yours.js";
+import { COLUMNS, MARK_PLACES, badgesOn, columnFr, columnWidth, genreColumnOn, inboxTabOn, listsColumnOn, rateColumnOn, setInboxTabOn, setListsColumnOn, setColumnWidth, setRateColumnOn, markPlace, setBadgesOn, setGenreColumnOn, setMarkPlace } from "./yours.js";
 import { folderCache } from "./browse.js";
 import { AUTOPLAY_MODES, autoplayMode, autoplayModes, autoplayOn, setAutoplay, setAutoplayMode } from "./player.js";
 import { MOTION_MODES, motionMode, motionModes, setMotionMode } from "./motion.js";
@@ -199,6 +199,10 @@ function drawListening() {
     row("Genre column", "A genre column in the Library's and Home's song lists, on wide enough screens.",
       toggle(genreColumnOn(), (on) => { setGenreColumnOn(on); drawColumnPreview(); }), { keys: "genre column song list table" }),
     columnSettings(),
+    row("Playlists column", "Which of your playlists each song is in, on wide enough screens.",
+      toggle(listsColumnOn(), setListsColumnOn), { keys: "playlists column song list" }),
+    row("Inbox in the menu", "Turn off if you don't use the Inbox: its button and tab are hidden.",
+      toggle(inboxTabOn(), setInboxTabOn), { keys: "inbox hide tab sidebar menu button" }),
     row("Rating column", "Stars and an add-to-playlist button on every song, on wide enough screens.",
       toggle(rateColumnOn(), setRateColumnOn), { keys: "rating stars playlist column song list" }),
     row("Hearts in song lists", "Beside the title, or lined up on the right by the time.",

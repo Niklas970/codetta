@@ -5880,3 +5880,8 @@ button.pl-cover { cursor: pointer; position: relative; }
 .add-btn { width: 30px; margin-left: 4px; }
 .add-btn svg { width: 17px; height: 17px; }
 @media (max-width: 1180px) { .track-row .col-rate { display: none; } }
+
+/* Which playlists a song is in; and hiding the Inbox for those who don't use it. */
+.track-row .col-lists { color: var(--muted); text-align: left; font-size: 13px; }
+@media (max-width: 1180px) { .track-row .col-lists { display: none; } }
+.no-inbox-tab #inbox-btn, .no-inbox-tab #tab-inbox, .no-inbox-tab .side-inbox { display: none !important; }

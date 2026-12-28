@@ -1373,6 +1373,15 @@ def register(app, shared) -> None:
         songs = listening.marks().get("s", {})
         return {"ratings": {p: songs[p].rating for p in paths if p in songs and songs[p].rating}}
 
+    @app.get("/api/yours/in-playlists")
+    def in_playlists(paths: list[str] = Query(default=[], max_length=2000)) -> dict:
+        """Which of your playlists each of these songs is in."""
+        wanted, found = set(paths), {}
+        for pl in listening.playlists():
+            for p in wanted.intersection(pl.paths):
+                found.setdefault(p, []).append(pl.name)
+        return {"playlists": found}
+
     @app.post("/api/yours/rating")
     def rate(body: RatingIn) -> dict:
         """Give a song 1 to 5 stars, or 0 to take its rating away."""

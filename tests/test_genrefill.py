@@ -181,3 +181,12 @@ def test_a_busy_musicbrainz_does_not_hold_back_genres(album_dir, tmp_path):  # n
     wait_done(c, timeout=60)
     assert c.get("/api/track", params={"path": bare}).json()["tags"]["genre"] == ["Hardstyle"]
     c.__exit__(None, None, None)
+
+
+def test_song_lists_know_each_songs_playlists(album_dir, tmp_path):  # noqa: F811
+    a, b = song(album_dir, "a.flac"), song(album_dir, "b.flac")
+    c = start(album_dir, tmp_path)
+    assert c.post("/api/playlists", json={"name": "Party", "paths": [a]}).status_code == 200
+    found = c.get("/api/yours/in-playlists", params={"paths": [a, b]}).json()["playlists"]
+    assert found == {a: ["Party"]}
+    c.__exit__(None, None, None)

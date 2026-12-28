@@ -156,6 +156,24 @@ export function setRateColumnOn(on) {
   try { localStorage.setItem(RATE_KEY, on ? "on" : "off"); } catch { /* private mode */ }
 }
 
+const LISTS_KEY = "codetta-playlists-column";
+export function listsColumnOn() {
+  try { return localStorage.getItem(LISTS_KEY) !== "off"; } catch { return true; }
+}
+export function setListsColumnOn(on) {
+  try { localStorage.setItem(LISTS_KEY, on ? "on" : "off"); } catch { /* private mode */ }
+}
+
+const INBOX_KEY = "codetta-inbox-tab";
+export function inboxTabOn() {
+  try { return localStorage.getItem(INBOX_KEY) !== "off"; } catch { return true; }
+}
+export function setInboxTabOn(on) {
+  try { localStorage.setItem(INBOX_KEY, on ? "on" : "off"); } catch { /* private mode */ }
+  showInboxTab();
+}
+export function showInboxTab() { document.documentElement.classList.toggle("no-inbox-tab", !inboxTabOn()); }
+
 const BADGES_KEY = "codetta-quality-badges";
 let cachedBadges = null;
 window.addEventListener("storage", (e) => { if (e.key === BADGES_KEY || e.key === null) cachedBadges = null; });
@@ -1235,6 +1253,7 @@ function syncSearchTab() {
 }
 
 export function setupYours() {
+  showInboxTab();
   $("#tab-library").addEventListener("click", () => navigate("", { fresh: true }));
   $("#tab-yours").addEventListener("click", () => navigate(YOURS, { fresh: true }));
   $("#yours-btn").addEventListener("click", () => navigate(YOURS));

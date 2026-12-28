@@ -59,3 +59,43 @@ export function ratingCell(path, label) {
     h("button", { type: "button", class: "add-btn", title: "Add to a playlist", "aria-label": `Add ${label} to a playlist`,
       onclick: (e) => { e.stopPropagation(); openAddTo(e.currentTarget, [path]); } }, icon("plus")));
 }
+
+// ---- Which playlists a song is in ---------------------------------------------------------------------
+
+const listCells = new Map(); // path -> the cell on screen
+let listsWanted = new Set(), listsAsking = null;
+
+async function fetchLists() {
+  const paths = [...listsWanted];
+  listsWanted = new Set();
+  listsAsking = null;
+  for (let i = 0; i < paths.length; i += 100) {
+    const some = paths.slice(i, i + 100);
+    try {
+      const { playlists } = await api("GET", `/api/yours/in-playlists?${some.map((p) => `paths=${encodeURIComponent(p)}`).join("&")}`);
+      for (const p of some) {
+        const cell = listCells.get(p);
+        if (!cell) continue;
+        cell.textContent = (playlists[p] || []).join(", ");
+        cell.title = cell.textContent;
+      }
+    } catch { /* stays empty until the list is drawn again */ }
+  }
+}
+
+function askLists(path) {
+  listsWanted.add(path);
+  listsAsking ||= setTimeout(fetchLists, 0);
+}
+
+export function playlistsCell(path) {
+  const cell = h("div", { class: "col-lists", translate: "no", dir: "auto" });
+  listCells.set(path, cell);
+  askLists(path);
+  return cell;
+}
+
+// Added to or taken out of a playlist: the rows on screen follow.
+document.addEventListener("codetta:yours-changed", () => {
+  for (const [path, cell] of listCells) if (cell.isConnected) askLists(path); else listCells.delete(path);
+});
