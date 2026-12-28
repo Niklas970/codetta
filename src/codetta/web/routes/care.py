@@ -228,13 +228,21 @@ def register(app, shared) -> None:
         elif not matched and loose:
             # A folder of loose songs: each one is matched as a song, on its own.
             tagged = []
+            busy = None
             for p in paths:
                 if first(p, "musicbrainz_albumid"):
                     tagged.append(p)
                     continue
-                *_, ok = care_match([p], song=care.per_song)
+                try:
+                    *_, ok = care_match([p], song=True)
+                except HTTPException as exc:  # one song never stops the others
+                    ok = False
+                    if isinstance(exc.__cause__, ProviderError):
+                        busy = exc
                 if ok:
                     tagged.append(p)
+            if busy and len(tagged) < len(paths):
+                raise busy  # the folder is asked again later; songs already matched are skipped then
             status = care_mod.TAGGED if len(tagged) == len(paths) else care_mod.REVIEW
             note = "" if status == care_mod.TAGGED else f"Loose songs: {len(tagged)} of {len(paths)} matched"
         elif not matched:

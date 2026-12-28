@@ -148,3 +148,22 @@ def test_older_entries_show_each_song_from_their_undo_record():
     entry = log.add("edit", "Added genres to 1 track", changes=[dict(PER_SONG)],
                     undo={"type": "tags", "files": {"X/Song.mp3": {"before": {"genre": []}, "after": {"genre": ["Trance"]}}}})
     assert entry["changes"] == [{"key": "genre", "song": "Song", "old": "", "new": "Trance", "source": ""}]
+
+
+def test_one_busy_song_does_not_stop_the_other_loose_songs(album_dir, tmp_path):  # noqa: F811
+    song(album_dir, "a.flac", title="Alpha")
+    song(album_dir, "b.flac", title="Bravo")
+    fake, calls = FakeMB(), []
+
+    def busy_for_alpha(url):
+        calls.append(url)
+        if "Alpha" in url:
+            raise ProviderError("MusicBrainz is busy right now. Try again in a moment.")
+        return fake(url)
+
+    c = start(album_dir, tmp_path, fetch_mb=busy_for_alpha)
+    c.put("/api/library-care", json={"mode": "tags"})
+    wait_done(c, timeout=60)
+    # Each loose song is looked up as a song (not as an album of one), and Bravo still gets its turn.
+    assert any("/recording?" in url and "Bravo" in url for url in calls)
+    c.__exit__(None, None, None)

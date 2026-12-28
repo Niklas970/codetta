@@ -164,7 +164,7 @@ async function openCare() {
   const when = [care.started ? `Started ${clock(care.started)}` : null,
     care.finished && care.done >= care.total ? `Finished ${clock(care.finished)}` : care.current && st.busy ? `Now: ${care.current.split("/").pop()}` : null].filter(Boolean).join("\u00a0· ");
   const list = care.review.length ? h("ul", { class: "care-review" }, care.review.map((r) => h("li", {},
-    h("span", { class: "care-folder", dir: "auto", translate: "yes" }, h("strong", { translate: "no" }, r.folder.split("/").pop() || r.folder), h("span", {}, r.note)),
+    h("span", { class: "care-folder", dir: "auto", translate: "yes" }, h("strong", { translate: "no" }, r.folder.split("/").pop() || "Library"), h("span", {}, r.note)),
     h("button", { class: "btn small", type: "button", onclick: () => { closeDialog($("#confirm-dialog")); navigate(r.folder); } }, "Open"),
     h("button", { class: "link-btn", type: "button", onclick: async (e) => {
       care = await api("POST", "/api/library-care/again", { folder: r.folder });
@@ -173,7 +173,7 @@ async function openCare() {
     h("button", { class: "link-btn", type: "button", title: "Leave this one alone: it won't be matched or listed again", onclick: async () => {
       try { care = await api("POST", "/api/library-care/ignore", { folder: r.folder, ignore: true }); } catch (err) { toast(err.message, "error"); return; }
       closeDialog($("#confirm-dialog")); updateCareSlot(); setTimeout(openCare, 250);
-      toast(`Dismissed “${r.folder.split("/").pop() || r.folder}”. It's under Dismissed if you want it back.`, "success");
+      toast(`Dismissed “${r.folder.split("/").pop() || "Library"}”. It's under Dismissed if you want it back.`, "success");
     } }, "Dismiss"))))
     : null;
   const dismissAll = need > 1 ? h("button", { class: "link-btn", type: "button", onclick: async () => {
