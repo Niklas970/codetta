@@ -24,7 +24,7 @@ from codetta.core.albumfacts import album_facts
 from codetta.core import mixes as mixes_mod
 from codetta.core import smartplaylists as smart
 from codetta.core.quality import album_quality, quality
-from codetta.web.common import MAX_PATH_CHARS, VERSION, FavouriteIn, MixesIn, CustomMixIn, GenreRenameIn, QuietIn, HeartsIn, LastfmAppIn, ListenBrainzIn, PlayedIn, PlaylistChangeIn, QueueIn, MAX_PATHS_PER_REQUEST, PlaylistIn, SmartIn, StarIn
+from codetta.web.common import MAX_PATH_CHARS, VERSION, FavouriteIn, MixesIn, CustomMixIn, GenreRenameIn, QuietIn, HeartsIn, LastfmAppIn, ListenBrainzIn, PlayedIn, PlaylistChangeIn, QueueIn, MAX_PATHS_PER_REQUEST, PlaylistIn, SmartIn, RatingIn, StarIn
 
 LIST_SIZE = 100  # most played / recently played
 SONGS_MAX = 10_000  # Your music → Songs lists this many at most (search finds the rest)
@@ -1366,6 +1366,18 @@ def register(app, shared) -> None:
         """Add songs to (or take them out of) your favourites: the same stars music apps show."""
         listening.star("s", checked(body.paths), body.on)
         return summary()
+
+    @app.get("/api/yours/ratings")
+    def ratings(paths: list[str] = Query(default=[], max_length=2000)) -> dict:
+        """These songs' star ratings (the same ones music apps show)."""
+        songs = listening.marks().get("s", {})
+        return {"ratings": {p: songs[p].rating for p in paths if p in songs and songs[p].rating}}
+
+    @app.post("/api/yours/rating")
+    def rate(body: RatingIn) -> dict:
+        """Give a song 1 to 5 stars, or 0 to take its rating away."""
+        listening.rate("s", checked([body.path])[0], body.rating)
+        return {"rating": body.rating}
 
     @app.post("/api/yours/favourite")
     def favourite(body: FavouriteIn) -> dict:

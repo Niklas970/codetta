@@ -5869,3 +5869,14 @@ button.pl-cover { cursor: pointer; position: relative; }
 .col-grip:hover::after, .col-grip:active::after, .col-grip:focus-visible::after { background: var(--spot); width: 3px; left: 4px; }
 /* The last text column has nothing to share with. */
 .track-row.head [data-col]:not(:has(~ [data-col])) .col-grip { display: none; }
+
+/* Stars and "add to playlist" on a song's row. */
+.track-row .col-rate { display: flex; align-items: center; gap: 0; padding: 0 4px; overflow: visible; }
+.stars { display: inline-flex; }
+.star-btn, .add-btn { display: inline-grid; place-items: center; width: 22px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.star-btn svg { width: 15px; height: 15px; opacity: 0.45; }
+.star-btn.on, .add-btn:hover { color: var(--spot); }
+.star-btn.on svg { opacity: 1; fill: currentColor; }
+.add-btn { width: 30px; margin-left: 4px; }
+.add-btn svg { width: 17px; height: 17px; }
+@media (max-width: 1180px) { .track-row .col-rate { display: none; } }

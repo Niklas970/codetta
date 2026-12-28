@@ -724,6 +724,11 @@ class PluginToggleIn(BaseModel):
     enabled: bool
 
 
+class RatingIn(BaseModel):
+    path: str = Field(min_length=1, max_length=4096)
+    rating: int = Field(ge=0, le=5)
+
+
 class LibraryCareIn(BaseModel):
     mode: Literal["off", "tags", "full"] | None = None
     paused: bool | None = None

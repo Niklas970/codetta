@@ -42,6 +42,7 @@ class Navidrome:
                       for i, (al, t, n) in enumerate(SONGS)}
         self.users = {"gav": "pw", "sam": "pw2"}
         self.stars = {u: {} for u in self.users}  # user -> {(kind, id): iso time}
+        self.ratings = {u: {} for u in self.users}  # user -> {song id: stars}
         self.down = False
         self.calls = []
 
@@ -53,14 +54,16 @@ class Navidrome:
             raise ServerError("Couldn't reach the server: down")
         u = urllib.parse.urlsplit(url)
         assert u.scheme + "://" + u.netloc == URL, url
-        name, q = u.path.rsplit("/", 1)[1], {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+        name, q = u.path.rsplit("/", 1)[1], {k: v[0] for k, v in urllib.parse.parse_qs(u.query, keep_blank_values=True).items()}
         self.calls.append(name)
         assert "pw" not in q.values()  # never the password itself
         from hashlib import md5
         if q["u"] not in self.users or q["t"] != md5((self.users[q["u"]] + q["s"]).encode()).hexdigest():
             return self.out(error=(40, "Wrong username or password"))
         mine = self.stars[q["u"]]
-        mark = lambda kind, x: x | ({"starred": mine[kind, x["id"]]} if (kind, x["id"]) in mine else {})  # noqa: E731
+        stars = self.ratings[q["u"]]
+        mark = lambda kind, x: x | ({"starred": mine[kind, x["id"]]} if (kind, x["id"]) in mine else {}) | (  # noqa: E731
+            {"userRating": stars[x["id"]]} if x["id"] in stars else {})
         albums = {f"al-{a}": {"id": f"al-{a}", "name": a, "artist": "Band"} for a in {s["album"] for s in self.songs.values()}}
         artists = {"ar-1": {"id": "ar-1", "name": "Band"}} if self.songs else {}
         what = {"s": self.songs, "a": albums, "r": artists}
@@ -70,7 +73,10 @@ class Navidrome:
             return self.out(starred2={n: [mark(k, x) for i, x in what[k].items() if (k, i) in mine] for k, n in favsync.LISTS.items()})
         if name == "search3":
             hit = lambda x: q["query"].casefold() in (x.get("title") or x.get("name")).casefold()  # noqa: E731
-            return self.out(searchResult3={n: [mark(k, x) for x in what[k].values() if hit(x)][:int(q[f"{n}Count"])] for k, n in favsync.LISTS.items()})
+            return self.out(searchResult3={n: [mark(k, x) for x in what[k].values() if hit(x)][int(q.get(f"{n}Offset", 0)):][:int(q[f"{n}Count"])] for k, n in favsync.LISTS.items()})
+        if name == "setRating":
+            stars.pop(q["id"], None) if q["rating"] == "0" else stars.__setitem__(q["id"], int(q["rating"]))
+            return self.out()
         if name in ("getSong", "getAlbum", "getArtist"):
             kind = {"getSong": "s", "getAlbum": "a", "getArtist": "r"}[name]
             if q["id"] not in what[kind]:
@@ -164,7 +170,7 @@ def test_the_first_sync_only_adds_then_each_side_follows_the_other(client):
     # Nothing new: one question, and no change.
     nd.calls.clear()
     sync(c)
-    assert nd.calls == ["getStarred2"]
+    assert nd.calls == ["getStarred2", "search3"]
 
 
 def test_a_song_gone_from_navidrome_keeps_its_heart(client):
@@ -362,3 +368,22 @@ def test_an_answer_that_is_cut_off_says_so(real_server, monkeypatch):
     monkeypatch.setattr(mediaserver, "ANSWER_LIMIT", 20)
     with pytest.raises(ServerError, match="more than Codetta reads"):
         client.call("ping")
+
+
+def test_song_ratings_follow_in_both_directions(client):
+    c, nd = client, client.nd
+    link(c)
+    a_path, b_path = rel(*SONGS[0]), rel(*SONGS[1])
+    ratings = lambda: c.get("/api/yours/ratings", params={"paths": [a_path, b_path]}).json()["ratings"]  # noqa: E731
+    rate = lambda path, n: c.post("/api/yours/rating", json={"path": path, "rating": n})  # noqa: E731
+    assert rate(a_path, 4).status_code == 200
+    nd.ratings["gav"]["s1"] = 2
+    sync(c)
+    assert nd.ratings["gav"] == {"s0": 4, "s1": 2} and ratings() == {a_path: 4, b_path: 2}
+    nd.ratings["gav"]["s0"] = 5  # changed over there
+    rate(b_path, 0)  # taken away here
+    sync(c)
+    assert nd.ratings["gav"] == {"s0": 5} and ratings() == {a_path: 5}
+    nd.ratings["gav"].clear()  # taken away over there
+    sync(c)
+    assert ratings() == {}

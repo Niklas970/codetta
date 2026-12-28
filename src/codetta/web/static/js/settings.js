@@ -12,7 +12,7 @@ import { layoutChoice, setLayout } from "./appmode.js";
 import { setYoursMenu, yoursMenu } from "./files.js";
 import { isPhone, folderView, setFolderView } from "./tools.js";
 import { setAdvanced, stopLogPolling } from "./editor.js";
-import { COLUMNS, MARK_PLACES, badgesOn, columnFr, columnWidth, genreColumnOn, setColumnWidth, markPlace, setBadgesOn, setGenreColumnOn, setMarkPlace } from "./yours.js";
+import { COLUMNS, MARK_PLACES, badgesOn, columnFr, columnWidth, genreColumnOn, rateColumnOn, setColumnWidth, setRateColumnOn, markPlace, setBadgesOn, setGenreColumnOn, setMarkPlace } from "./yours.js";
 import { folderCache } from "./browse.js";
 import { AUTOPLAY_MODES, autoplayMode, autoplayModes, autoplayOn, setAutoplay, setAutoplayMode } from "./player.js";
 import { MOTION_MODES, motionMode, motionModes, setMotionMode } from "./motion.js";
@@ -199,6 +199,8 @@ function drawListening() {
     row("Genre column", "A genre column in the Library's and Home's song lists, on wide enough screens.",
       toggle(genreColumnOn(), (on) => { setGenreColumnOn(on); drawColumnPreview(); }), { keys: "genre column song list table" }),
     columnSettings(),
+    row("Rating column", "Stars and an add-to-playlist button on every song, on wide enough screens.",
+      toggle(rateColumnOn(), setRateColumnOn), { keys: "rating stars playlist column song list" }),
     row("Hearts in song lists", "Beside the title, or lined up on the right by the time.",
       segmented("Hearts in song lists", MARK_PLACES, markPlace("heart"), (v) => setMarkPlace("heart", v)),
       { keys: "heart favourite song row position right column title align" }),

@@ -112,6 +112,21 @@ class There:
     def star(self, kind: str, nd: str, on: bool) -> None:
         self.client.call("star" if on else "unstar", **{STAR_PARAM[kind]: nd})
 
+    def songs(self) -> dict[str, dict]:
+        """Every song over there, by ID (an empty search lists them all, with their ratings)."""
+        out: dict[str, dict] = {}
+        while True:
+            r = self.client.call("search3", query="", songCount=500, songOffset=len(out),
+                                 albumCount=0, artistCount=0).get("searchResult3")
+            page = _list(r.get("song")) if isinstance(r, dict) else []
+            new = {str(x["id"]): x for x in page if str(x["id"]) not in out}
+            out |= new
+            if len(page) < 500 or not new:
+                return out
+
+    def rate(self, nd: str, rating: int) -> None:
+        self.client.call("setRating", id=nd, rating=rating)
+
     def key_of(self, kind: str, x: dict) -> str | None:
         """Something over there -> its key here."""
         if kind == "s":
@@ -163,6 +178,8 @@ class Account:
         self.running = threading.Lock()  # one sync at a time
         self.url = self.username = self.password = ""
         self.base: dict[Pair, str] = {}
+        self.rated: dict[str, tuple[str, int]] = {}  # their song ID -> (path here, the stars both had)
+        self.sent_ratings: dict[str, int] | None = None  # the ratings here, as of the last sync
         # Since Codetta started:
         self.generation = 0  # goes up when the link changes: a sync of the old one stops
         self.last = 0.0
@@ -180,6 +197,7 @@ class Account:
             d = json.loads(file.read_text("utf-8"))
             self.url, self.username, self.password = (str(d.get(k) or "") for k in ("url", "username", "password"))
             self.base = {(str(k), str(nd)): str(key) for k, nd, key in d.get("base") or [] if k in STAR_PARAM}
+            self.rated = {str(nd): (str(key), int(n)) for nd, key, n in d.get("rated") or []}
         except FileNotFoundError:
             pass
         except (OSError, ValueError, TypeError, AttributeError):
@@ -190,12 +208,13 @@ class Account:
         with self.lock:
             self.file.parent.mkdir(parents=True, exist_ok=True)
             atomic_write(self.file, json.dumps({"url": self.url, "username": self.username, "password": self.password,
-                                                "base": [[k, nd, key] for (k, nd), key in self.base.items()]}, ensure_ascii=False), private=True)
+                                                "base": [[k, nd, key] for (k, nd), key in self.base.items()],
+                                                "rated": [[nd, key, n] for nd, (key, n) in self.rated.items()]}, ensure_ascii=False), private=True)
 
     def link(self, url: str, username: str, password: str) -> None:
         with self.lock:
             if (url, username) != (self.url, self.username):
-                self.base = {}  # another account: start from nothing, which only adds
+                self.base, self.rated = {}, {}  # another account: start from nothing, which only adds
             self.url, self.username, self.password = url, username, password
             self._fresh()
             self.save()
@@ -203,7 +222,7 @@ class Account:
     def unlink(self) -> None:
         with self.lock:
             self.url = self.username = self.password = ""
-            self.base = {}
+            self.base, self.rated = {}, {}
             self._fresh()
             self.file.unlink(missing_ok=True)
 
@@ -212,6 +231,7 @@ class Account:
         self.last, self.tried, self.error, self.result, self.held = 0.0, -1e9, "", {}, None
         self.allow_removals = False
         self.unmatched, self.missed, self.unknown, self.sent, self.wanted = [], {}, {}, None, True
+        self.sent_ratings = None
 
 
 class Changed(Exception):
@@ -315,7 +335,10 @@ class FavouriteSync:
             a.wanted, a.tried = False, time.monotonic()
             if not self.url():
                 raise ServerError("The server's address isn't set any more. Whoever runs this Codetta can add it.")
-            self._sync(a, generation, here, There(self.client(a.username, a.password), here), self.listening_of(pid))
+            there, listening = There(self.client(a.username, a.password), here), self.listening_of(pid)
+            self._sync(a, generation, here, there, listening)
+            if not a.held:
+                self._sync_ratings(a, generation, here, there, listening)
             a.last, a.error = time.time(), ""
         except Changed:
             pass
@@ -428,6 +451,70 @@ class FavouriteSync:
         if any(done.values()):
             a.result = {**done, "at": time.time()}
 
+    @staticmethod
+    def _ratings_here(listening) -> dict[str, int]:
+        return {path: m.rating for path, m in listening.marks().get("s", {}).items() if m.rating}
+
+    def _sync_ratings(self, a: Account, generation: int, here: Here, there: There, listening) -> None:
+        """Songs' star ratings, both ways. Changed on both sides (or different at the start): Codetta's wins."""
+        songs = there.songs()
+        theirs = {nd: int(x.get("userRating") or 0) for nd, x in songs.items()}
+        ours = {path: n for path, n in self._ratings_here(listening).items() if path in here.songs}
+        base = dict(a.rated)
+        todo: dict[str, tuple[str, int]] = {}  # their ID -> (path here, the stars both should have)
+
+        def check() -> None:
+            if a.generation != generation or self._stop:
+                raise Changed
+
+        for nd, (path, before) in base.items():
+            if nd not in theirs or path not in here.songs:
+                continue  # gone or moved: that isn't a change of mind
+            mine, other = ours.get(path, 0), theirs[nd]
+            if mine != before:
+                todo[nd] = (path, mine)
+            elif other != before:
+                todo[nd] = (path, other)
+        cleared = sum(1 for _, n in todo.values() if not n)
+        if cleared >= HOLD_FROM and cleared * 2 > len(base):  # a new database over there, say
+            log.warning("Ratings: %d would be cleared at once, so none were", cleared)
+            todo = {nd: v for nd, v in todo.items() if v[1]}
+
+        paired = {path for path, _ in base.values()}
+        for nd, n in theirs.items():
+            if n and nd not in base:
+                check()
+                path = there.key_of("s", songs[nd])
+                if path in here.songs and path not in paired:
+                    todo[nd] = (path, ours.get(path, n))
+                    paired.add(path)
+        missing = set(ours) - paired
+        if missing:
+            for nd, x in songs.items():
+                if nd not in base and nd not in todo:
+                    path = there.key_of("s", x)
+                    if path in missing:
+                        todo[nd] = (path, ours[path])
+                        missing.discard(path)
+        try:
+            for nd, (path, n) in todo.items():
+                check()
+                if theirs[nd] != n:
+                    there.rate(nd, n)
+                if ours.get(path, 0) != n:
+                    listening.rate("s", path, n, here.songs[path].fp)
+                    ours[path] = n
+                if n:
+                    base[nd] = (path, n)
+                else:
+                    base.pop(nd, None)
+        finally:
+            with a.lock:
+                if a.generation == generation and base != a.rated:
+                    a.rated = base
+                    a.save()
+        a.sent_ratings = {path: n for path, n in ours.items() if n}
+
     # --- In the background ------------------------------------------------------------------------
 
     def _due(self, pid: str) -> bool:
@@ -440,6 +527,10 @@ class FavouriteSync:
         if since < SOON or a.error or a.sent is None:
             return False
         here = self._here
+        if here is not None and a.sent_ratings is not None:
+            now = {p: n for p, n in self._ratings_here(self.listening_of(pid)).items() if p in here.songs}
+            if now != a.sent_ratings:
+                return True
         marks = self.listening_of(pid).marks()
         return here is not None and a.sent != {(k, key) for k in STAR_PARAM for key, m in marks.get(k, {}).items() if m.starred and here.has(k, key)}
 

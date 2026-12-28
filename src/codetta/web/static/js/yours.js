@@ -148,6 +148,14 @@ export function setColumnWidth(id, letter) {
   setColumnFr({ [id]: base * WIDTH_FACTORS[letter] });
 }
 
+const RATE_KEY = "codetta-rating-column";
+export function rateColumnOn() {
+  try { return localStorage.getItem(RATE_KEY) !== "off"; } catch { return true; }
+}
+export function setRateColumnOn(on) {
+  try { localStorage.setItem(RATE_KEY, on ? "on" : "off"); } catch { /* private mode */ }
+}
+
 const BADGES_KEY = "codetta-quality-badges";
 let cachedBadges = null;
 window.addEventListener("storage", (e) => { if (e.key === BADGES_KEY || e.key === null) cachedBadges = null; });

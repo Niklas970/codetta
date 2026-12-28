@@ -1224,7 +1224,8 @@ your household links their own account; the address is the owner's to set.
 - Songs are matched by where they are, their MusicBrainz ID, or title, artist and album. What's only in one of
   the two libraries is listed, and left alone.
 
-Ratings, plays and playlists aren't part of it: [Moving from Navidrome](#moving-from-navidrome) brings
+Song ratings (1 to 5 stars) are kept the same too; changed on both sides, Codetta's wins. Plays and
+playlists aren't part of it: [Moving from Navidrome](#moving-from-navidrome) brings
 those over once. Your sign-in is kept in `navidrome-sync.json` in the config folder, readable by Codetta
 only, and is never shown again. Other Subsonic servers should work as well, but it's only tested with
 Navidrome.
