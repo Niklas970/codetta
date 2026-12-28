@@ -124,10 +124,10 @@ export function setGenreColumnOn(on) {
   try { localStorage.setItem(GENRE_KEY, on ? "on" : "off"); } catch { /* private mode */ }
 }
 
-// How wide the song lists' text columns are, as shares of the room ("2.2,1.4,1.4,1.2" in this order).
+// How wide the song lists' text columns are, as shares of the room ("2.2,1.4,1.4,1.2,1,0.8" in this order).
 // Dragged in a list's header, or picked in Settings.
 const WIDTHS_KEY = "codetta-column-widths";
-export const COLUMNS = [["title", "Title", 2.2], ["artist", "Artist", 1.4], ["album", "Album", 1.4], ["genre", "Genre", 1.2]];
+export const COLUMNS = [["title", "Title", 2.2], ["artist", "Artist", 1.4], ["album", "Album", 1.4], ["genre", "Genre", 1.2], ["lists", "Playlists", 1], ["rate", "Rating", 0.8]];
 const WIDTH_FACTORS = { n: 0.6, m: 1, w: 1.7 };
 const share = (n) => Math.round(n * 100) / 100;
 function savedWidths() {

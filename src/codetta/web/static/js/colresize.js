@@ -4,27 +4,35 @@ import { h } from "./dom.js";
 import { COLUMNS, columnFr, setColumnFr } from "./yours.js";
 
 const MIN_PX = 60;
+const minPx = (id) => (id === "rate" ? 150 : MIN_PX); // five stars and the + button
 
 export function applyColumnWidths(list) {
   for (const [id] of COLUMNS) list.style.setProperty(`--w-${id}`, `${columnFr(id)}fr`);
 }
 
 export function addColumnHandles(list, head) {
+  // The headers on screen, left to right (the optional columns can be in any order).
   const cells = () => COLUMNS.map(([id]) => [id, head.querySelector(`[data-col="${id}"]`)])
-    .filter(([, el]) => el && el.offsetWidth);
+    .filter(([, el]) => el && el.offsetWidth).sort(([, x], [, y]) => x.offsetLeft - y.offsetLeft);
 
-  // Moves the line after column `id` by dx pixels; returns the two columns' new shares.
+  const show = (widths) => {
+    for (const [c, w] of Object.entries(widths)) list.style.setProperty(`--w-${c}`, `${w}fr`);
+    return widths;
+  };
+
+  // Moves the line after column `id` by dx pixels; returns every shown column's new share.
   function measure(id) {
     const shown = cells();
     const i = shown.findIndex(([c]) => c === id);
     if (i < 0 || i + 1 >= shown.length) return null;
+    // Shares follow the pixels on screen, so a column held at its smallest width doesn't jump.
+    const each = shown.reduce((n, [c]) => n + columnFr(c), 0) / shown.reduce((n, [, el]) => n + el.offsetWidth, 0);
+    const now = Object.fromEntries(shown.map(([c, el]) => [c, el.offsetWidth * each]));
     const [[a, left], [b, right]] = [shown[i], shown[i + 1]];
-    const px = left.offsetWidth, both = px + right.offsetWidth, fr = columnFr(a) + columnFr(b);
+    const px = left.offsetWidth, both = px + right.offsetWidth;
     return (dx) => {
-      const size = Math.min(Math.max(px + dx, MIN_PX), both - MIN_PX);
-      const widths = { [a]: (fr * size) / both, [b]: (fr * (both - size)) / both };
-      for (const [c, w] of Object.entries(widths)) list.style.setProperty(`--w-${c}`, `${w}fr`);
-      return widths;
+      const size = Math.max(Math.min(px + dx, both - minPx(b)), minPx(a));
+      return show({ ...now, [a]: size * each, [b]: (both - size) * each });
     };
   }
 

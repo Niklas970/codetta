@@ -746,8 +746,8 @@ export function renderTracks() {
     h("div", { class: "col-album", "data-col": "album" }, "Album"),
     shownColumns().map((id) => dragColumn({
       genre: () => h("div", { class: "col-genre", "data-col": "genre" }, "Genre"),
-      lists: () => h("div", { class: "col-lists" }, "Playlists"),
-      rate: () => h("div", { class: "col-rate" }, "Rating"),
+      lists: () => h("div", { class: "col-lists", "data-col": "lists" }, "Playlists"),
+      rate: () => h("div", { class: "col-rate", "data-col": "rate" }, "Rating"),
     }[id](), id, renderTracks)),
     h("div", { class: "col-fmt" }, "Format"),
     h("div", { class: "col-dur" }, "Time"),
@@ -777,7 +777,7 @@ export function renderTracks() {
   const col = (show, width) => (show ? [width] : []);
   // Optional columns, in the chosen order; a narrower screen keeps only the genre.
   const extras = (wide) => shownColumns().flatMap((id) => (id === "genre" ? ["minmax(0, var(--w-genre))"]
-    : !wide ? [] : id === "rate" ? ["150px"] : ["minmax(0, 1fr)"]));
+    : !wide ? [] : [`minmax(${id === "rate" ? "150px" : "0"}, var(--w-${id}))`]));
   // The number column is as wide as its longest number: 1000 songs in a playlist still read in full.
   const digits = Math.max(2, ...tracks.map((t) => String(yoursPosition(t) ?? trackNo(first(t, "tracknumber"))).length));
   const cols = (withAlbum) => ["44px", `${Math.max(40, digits * 10 + 18)}px`, ...col(!oneAlbum, "48px"), "minmax(0, var(--w-title))", ...col(!sameArtist, "minmax(0, var(--w-artist))"),

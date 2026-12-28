@@ -80,10 +80,11 @@ function toggle(on, onChange) {
 
 // A small picture of a song list's header and two songs, in the chosen widths.
 const PREVIEW = { title: ["Sandstorm", "Around the World"], artist: ["Darude", "Daft Punk"],
-  album: ["Before the Storm", "Homework"], genre: ["Trance", "House"] };
+  album: ["Before the Storm", "Homework"], genre: ["Trance", "House"], lists: ["Party", "Workout"], rate: ["★★★★★", "★★★☆☆"] };
+const COLUMN_ON = { genre: genreColumnOn, lists: listsColumnOn, rate: rateColumnOn };
 const preview = h("div", { class: "col-preview", "aria-hidden": "true" });
 function drawColumnPreview() {
-  const shown = COLUMNS.filter(([id]) => id !== "genre" || genreColumnOn());
+  const shown = COLUMNS.filter(([id]) => COLUMN_ON[id]?.() ?? true);
   preview.style.gridTemplateColumns = shown.map(([id]) => `minmax(0, ${columnFr(id)}fr)`).join(" ");
   setKids(preview, shown.map(([, label]) => h("strong", {}, label)),
     [0, 1].map((i) => shown.map(([id]) => h("span", { translate: "no" }, PREVIEW[id][i]))));
@@ -91,7 +92,7 @@ function drawColumnPreview() {
 
 function columnSettings() {
   drawColumnPreview();
-  return h("div", { class: "set-row col-widths", "data-keys": "column width narrow wide title artist album genre song list table preview" },
+  return h("div", { class: "set-row col-widths", "data-keys": "column width narrow wide title artist album genre playlists rating song list table preview" },
     h("span", { class: "switch-text" },
       h("span", { class: "switch-title" }, "Column widths"),
       h("span", { class: "switch-sub" }, "How much room each column gets in song lists. The picture shows the result.")),
