@@ -770,7 +770,9 @@ export function renderTracks() {
   els.tracks.classList.toggle("in-home", !!f.yours); // every song's heart shows beside its title
   const col = (show, width) => (show ? [width] : []);
   const genreCol = col(genreColumnOn(), "minmax(0, var(--w-genre))");
-  const cols = (withAlbum) => ["44px", "40px", ...col(!oneAlbum, "48px"), "minmax(0, var(--w-title))", ...col(!sameArtist, "minmax(0, var(--w-artist))"),
+  // The number column is as wide as its longest number: 1000 songs in a playlist still read in full.
+  const digits = Math.max(2, ...tracks.map((t) => String(yoursPosition(t) ?? trackNo(first(t, "tracknumber"))).length));
+  const cols = (withAlbum) => ["44px", `${Math.max(40, digits * 10 + 18)}px`, ...col(!oneAlbum, "48px"), "minmax(0, var(--w-title))", ...col(!sameArtist, "minmax(0, var(--w-artist))"),
     ...col(!oneAlbum && withAlbum, "minmax(0, var(--w-album))"), ...genreCol, ...col(!oneFormat, "76px"), `${60 + marksWidth()}px`, "56px"].join(" ");
   applyColumnWidths(els.tracks);
   addColumnHandles(els.tracks, head);
