@@ -2,6 +2,10 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Long track numbers are no longer cut off.** The number column in song lists grows to fit, so song 1000 of a playlist reads in full. Wide screens now use up to 1800px instead of 1200px.
+
 ## 0.25.5 (2026-12-27)
 
 - **Covers for your playlists.** Open a playlist and tap its cover to choose a photo or one of its songs' covers. If you save playlists as files, a picture with the same name beside one is used too, as Navidrome does: `Rock.jpeg` next to `Rock.m3u8`. Importing a playlist file brings the picture beside it. Your music apps show the same cover. (#72)

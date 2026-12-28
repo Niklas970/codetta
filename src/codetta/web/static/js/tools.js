@@ -767,7 +767,9 @@ export function renderTracks() {
   els.tracks.classList.toggle("album-view", albumView); // on a phone: number, title and time, and a tap plays
   els.tracks.classList.toggle("in-home", !!f.yours); // every song's heart shows beside its title
   const col = (show, width) => (show ? [width] : []);
-  const cols = (withAlbum) => ["44px", "40px", ...col(!oneAlbum, "48px"), "minmax(0, 2.2fr)", ...col(!sameArtist, "minmax(0, 1.4fr)"),
+  // The number column is as wide as its longest number: 1000 songs in a playlist still read in full.
+  const digits = Math.max(2, ...tracks.map((t) => String(yoursPosition(t) ?? trackNo(first(t, "tracknumber"))).length));
+  const cols = (withAlbum) => ["44px", `${Math.max(40, digits * 10 + 18)}px`, ...col(!oneAlbum, "48px"), "minmax(0, 2.2fr)", ...col(!sameArtist, "minmax(0, 1.4fr)"),
     ...col(!oneAlbum && withAlbum, "minmax(0, 1.4fr)"), ...col(!oneFormat, "76px"), `${60 + marksWidth()}px`, "56px"].join(" ");
   els.tracks.style.setProperty("--cols", cols(true));
   els.tracks.style.setProperty("--cols-mid", cols(false));
