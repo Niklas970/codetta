@@ -47,8 +47,9 @@ function details(e) {
   const more = e.file_count - e.files.length;
   return h("div", { class: "al-details" },
     e.errors.length ? h("ul", { class: "al-errors" }, e.errors.map((x) => h("li", {}, h("b", { dir: "auto", translate: "no" }, x.path.split("/").pop()), " ", x.error))) : null,
-    e.changes.length ? h("dl", { class: "al-changes" }, e.changes.map((c) => [h("dt", {}, fieldLabel(c.key)),
-      h("dd", {}, h("span", { class: "al-old" }, value(c.old)), h("span", { class: "al-arrow", role: "img", "aria-label": "became" }, "→"), h("span", { class: "al-new" }, value(c.new)))])) : null,
+    e.changes.length ? h("dl", { class: "al-changes" }, e.changes.map((c) => [h("dt", c.song ? { dir: "auto", translate: "no" } : {}, c.song || fieldLabel(c.key)),
+      h("dd", {}, h("span", { class: "al-old" }, value(c.old)), h("span", { class: "al-arrow", role: "img", "aria-label": "became" }, "→"), h("span", { class: "al-new" }, value(c.new)),
+        c.source ? h("span", { class: "al-source" }, c.source) : null)])) : null,
     e.files.length ? h("details", { class: "al-files", open: e.files.length <= 3 }, h("summary", {}, plural(e.file_count, "file")),
       h("ul", {}, e.files.map((f) => h("li", { dir: "auto", translate: "no" }, f.split("/").pop())), more > 0 ? h("li", {}, tr("and {n} more", { n: more })) : null)) : null,
     e.here ? h("a", { class: "btn small", href: hashFor(e.folder) }, icon("folder"), "Open the folder") : null);

@@ -8,6 +8,7 @@ from fastapi import HTTPException, Query
 
 from codetta.core.library import is_special
 from codetta.core import librarycare as care_mod
+from codetta.core.activity import song_change
 from codetta.core.engine import MetadataError
 from codetta.core.genrefill import artist_genres, known_tags, merged, parts, wants_genre
 from codetta.core.genres import genre_key
@@ -123,6 +124,7 @@ def register(app, shared) -> None:
         what the artist's other songs here agree on. Returns how many songs failed."""
         releases: dict[str, list[str]] = {}
         done: dict[str, dict] = {}
+        rows: list[dict] = []  # for Activity: each song's genre, and where it came from
         failed: list[dict] = []
         index: tuple | None = None
         lastfm_key = LastfmApp(settings.config_dir, settings.lastfm_key, settings.lastfm_secret).key
@@ -137,29 +139,38 @@ def register(app, shared) -> None:
                     if not wants_genre(old):
                         continue
                     first = lambda k: (tags.get(k) or [""])[0]
-                    new = old
+                    new, source = old, ""
+
+                    def add(found: list[str], where: str) -> None:
+                        nonlocal new, source
+                        grown = merged(new, found)
+                        if grown != merged(new, []):
+                            new, source = grown, where
+
                     if online:
-                        rid = first("musicbrainz_albumid")
-                        if rid:
-                            new = merged(old, release_genres(rid, releases))
                         title, artist = clean_title(first("title")), clean_artist(first("artist") or first("albumartist"))
                         if not (title and artist):
                             guess_title, guess_artist = song_from_name(rel)
                             title, artist = title or guess_title, artist or guess_artist
-                        if wants_genre(new):
-                            new = merged(new, catalogs.discogs_genres(title, artist))
+                        # The song itself first; the release's genres are the whole album's.
+                        add(catalogs.discogs_genres(title, artist), "Discogs")
+                        rid = first("musicbrainz_albumid")
+                        if rid and wants_genre(new):
+                            add(release_genres(rid, releases), "MusicBrainz album")
                         if wants_genre(new) and lastfm_key:
                             tagged = catalogs.lastfm_tags(title, artist, lastfm_key)
                             if tagged:
                                 index = index or library_genres()
-                                new = merged(new, known_tags(tagged, index[1]))
+                                add(known_tags(tagged, index[1]), "Last.fm")
                     if own and wants_genre(new):
                         index = index or library_genres()
-                        new = merged(new, artist_genres(index[0].get(artist_key(tags), [])))
+                        add(artist_genres(index[0].get(artist_key(tags), [])), "same artist")
                     if new == old or new == merged(old, []):
                         continue
                     meta = engine.update_tags(target, {"genre": new}, batch=wb)
-                    done[rel] = {"before": {"genre": old}, "after": {"genre": meta.tags.get("genre", [])}}
+                    written = meta.tags.get("genre", [])
+                    done[rel] = {"before": {"genre": old}, "after": {"genre": written}}
+                    rows.append(song_change(rel, old, written, source))
                 except (MetadataError, LibraryPathError, OSError, ProviderError, LookupError) as exc:
                     failed.append({"path": rel, "error": library.message(exc)})
         if done or failed:
@@ -167,7 +178,7 @@ def register(app, shared) -> None:
             activity.add(
                 "edit", f"Added genres to {target_name}" if done else "Couldn't add genres", ok=not failed,
                 files=list(done) + [f["path"] for f in failed],
-                changes=[{"key": "genre", "old": "", "new": "set per track"}] if done else [],
+                changes=rows,
                 errors=failed, undo={"type": "tags", "files": done} if done else None,
             )
             lib_index.mark_dirty(done)

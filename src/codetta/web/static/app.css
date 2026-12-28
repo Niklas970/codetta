@@ -5683,6 +5683,7 @@ body:has(.az-scrubber:not([hidden]):not(.az-off)) .browser { padding-right: max(
 .al-old { color: var(--muted); }
 .al-arrow { margin-inline: 8px; color: var(--muted); }
 .al-new { font-weight: 600; }
+.al-source { margin-inline-start: 10px; color: var(--muted); font-size: 12px; }
 .al-errors { margin: 0; padding-inline-start: 18px; overflow-wrap: anywhere; }
 .al-errors li::marker { color: var(--danger); }
 .al-files summary { cursor: pointer; color: var(--muted); }

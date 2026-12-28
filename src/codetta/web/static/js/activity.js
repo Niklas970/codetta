@@ -68,7 +68,7 @@ export function renderActivity(newIds = new Set()) {
       h("div", { class: "act-main" },
         h("div", { class: "act-msg" }, e.message),
         e.changes.slice(0, 6).map((c) => h("div", { class: "act-change" },
-          h("span", { class: "act-key" }, c.key),
+          h("span", { class: "act-key" }, c.song || c.key),
           c.old && c.old !== c.new ? [h("span", { class: "act-old" }, c.old), " → "] : null,
           c.new ? h("span", { class: "act-new" }, c.new) : h("span", { class: "act-removed" }, "removed"))),
         e.changes.length > 6 ? h("div", { class: "act-change" }, `+${e.changes.length - 6} more`) : null,

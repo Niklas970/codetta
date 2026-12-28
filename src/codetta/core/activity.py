@@ -21,6 +21,13 @@ MAX_FILES_PER_ENTRY = 50  # keep entries readable for huge batch edits
 
 
 log = logging.getLogger("codetta")
+PER_SONG = {"key": "genre", "old": "", "new": "set per track"}
+
+
+def song_change(path: str, old: list[str], new: list[str], source: str = "") -> dict[str, str]:
+    """One song's line in an entry whose songs each got something different."""
+    song = path.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    return {"key": "genre", "song": song, "old": "; ".join(old), "new": "; ".join(new), "source": source}
 
 # The Activity page's filters: what each kind of entry is about. An undo goes with what it undid.
 GROUPS = {"edit": "tags", "musicbrainz": "tags", "preset": "tags", "loadout": "tags", "art": "covers",
@@ -177,6 +184,11 @@ class ActivityLog:
     @staticmethod
     def _public(entry: dict[str, Any], undone: set[int]) -> dict[str, Any]:
         out = {k: v for k, v in entry.items() if k != "undo"}
+        # Entries written before each song had its own line: the undo record knows what was set.
+        undo = entry.get("undo") or {}
+        if out.get("changes") == [PER_SONG] and undo.get("type") == "tags":
+            out["changes"] = [song_change(path, f["before"].get("genre", []), f["after"].get("genre", []))
+                              for path, f in undo.get("files", {}).items()]
         out["undone"] = entry["id"] in undone
         out["can_undo"] = bool(entry.get("undo")) and not out["undone"]
         return out

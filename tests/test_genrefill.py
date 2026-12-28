@@ -6,6 +6,7 @@ import time
 from fastapi.testclient import TestClient
 
 from codetta.core import genrefill
+from codetta.core.activity import PER_SONG, ActivityLog
 from codetta.core.engine import MetadataEngine
 from codetta.core.providers import ProviderError
 from codetta.web.app import Settings, create_app
@@ -128,3 +129,22 @@ def test_each_song_on_its_own_is_a_saved_choice(album_dir, tmp_path):  # noqa: F
     d = wait_done(c)
     assert d["done"] == d["total"]
     c.__exit__(None, None, None)
+
+
+def test_activity_lists_each_songs_genre_and_source(album_dir, tmp_path):  # noqa: F811
+    bare = song(album_dir, "a.flac")
+    for name in ("b.flac", "c.flac"):
+        song(album_dir, name, genre="Hardstyle")
+    c = start(album_dir, tmp_path)
+    c.put("/api/library-care", json={"mode": "tags", "genres": True})
+    wait_done(c)
+    entry = next(e for e in c.get("/api/activity").json() if e["message"].startswith("Added genres") and bare in e["files"])
+    assert {"key": "genre", "song": "a", "old": "", "new": "Hardstyle", "source": "same artist"} in entry["changes"]
+    c.__exit__(None, None, None)
+
+
+def test_older_entries_show_each_song_from_their_undo_record():
+    log = ActivityLog()
+    entry = log.add("edit", "Added genres to 1 track", changes=[dict(PER_SONG)],
+                    undo={"type": "tags", "files": {"X/Song.mp3": {"before": {"genre": []}, "after": {"genre": ["Trance"]}}}})
+    assert entry["changes"] == [{"key": "genre", "song": "Song", "old": "", "new": "Trance", "source": ""}]
