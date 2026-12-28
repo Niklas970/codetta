@@ -39,6 +39,7 @@ class LibraryCareStore:
         self.lock = threading.RLock()
         self.mode = "off"
         self.paused = False
+        self.genres = False  # also fill in missing genres
         self.albums: dict[str, dict] = {}  # folder -> {"status", "note", "at", "title"}
         self.started: int | None = None  # when the current run began (a new choice, or new albums)
         self.finished: int | None = None  # when it last got through everything
@@ -49,6 +50,7 @@ class LibraryCareStore:
         if isinstance(data, dict):
             self.mode = data.get("mode") if data.get("mode") in MODES else "off"
             self.paused = bool(data.get("paused"))
+            self.genres = data.get("genres") is True
             self.started = data.get("started") if isinstance(data.get("started"), int) else None
             self.finished = data.get("finished") if isinstance(data.get("finished"), int) else None
             albums = data.get("albums")
@@ -56,11 +58,18 @@ class LibraryCareStore:
 
     def save(self) -> None:
         with self.lock:
-            atomic_write(self.file, json.dumps({"mode": self.mode, "paused": self.paused, "albums": self.albums,
+            atomic_write(self.file, json.dumps({"mode": self.mode, "paused": self.paused, "genres": self.genres,
+                                                "albums": self.albums,
                                                 "started": self.started, "finished": self.finished}, ensure_ascii=False))
 
-    def set(self, mode: str | None = None, paused: bool | None = None) -> None:
+    def set(self, mode: str | None = None, paused: bool | None = None, genres: bool | None = None) -> None:
         with self.lock:
+            if genres is not None:
+                if genres and not self.genres:
+                    # Every album gets another look, matched or not. Dismissed ones stay dismissed.
+                    self.albums = {k: v for k, v in self.albums.items() if v.get("status") == IGNORED}
+                    self.started = self.finished = None
+                self.genres = genres
             if mode is not None:
                 if mode not in MODES:
                     raise ValueError(f"Unknown mode: {mode}")
@@ -137,7 +146,7 @@ class LibraryCareStore:
                     counts[v["status"]] += 1
             review = sorted(((k, v) for k, v in here.items() if v.get("status") in (REVIEW, ERROR)),
                             key=lambda kv: kv[0])[:MAX_REVIEW_SHOWN]
-            return {"mode": self.mode, "paused": self.paused, "total": len(folders), "done": len(here), "counts": counts,
+            return {"mode": self.mode, "paused": self.paused, "genres": self.genres, "total": len(folders), "done": len(here), "counts": counts,
                     "started": self.started, "finished": self.finished,
                     "review": [{"folder": k, "status": v["status"], "note": v.get("note", ""), "title": v.get("title", "")}
                                for k, v in review],

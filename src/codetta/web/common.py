@@ -725,6 +725,7 @@ class PluginToggleIn(BaseModel):
 class LibraryCareIn(BaseModel):
     mode: Literal["off", "tags", "full"] | None = None
     paused: bool | None = None
+    genres: bool | None = None  # also fill in missing genres
 
 
 class LibraryCareIgnoreIn(BaseModel):

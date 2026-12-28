@@ -8,8 +8,12 @@ from fastapi import HTTPException, Query
 
 from codetta.core.library import is_special
 from codetta.core import librarycare as care_mod
+from codetta.core.engine import MetadataError
+from codetta.core.genrefill import merged, wants_genre
 from codetta.core.library import LibraryPathError, audio_files
+from codetta.core.musicbrainz import album_tags, clean_artist, clean_title, song_from_name
 from codetta.core.organize import load_pattern
+from codetta.core.providers import ProviderError
 from codetta.web.common import (
     LibraryCareFolderIn,
     LibraryCareIgnoreIn,
@@ -22,7 +26,10 @@ from codetta.web.common import (
 
 
 def register(app, shared) -> None:
+    activity = shared.activity
     catalogs = shared.catalogs
+    engine = shared.engine
+    get_release = shared.get_release
     confident_match = shared.confident_match
     connections = shared.connections
     inbox = shared.inbox
@@ -75,6 +82,57 @@ def register(app, shared) -> None:
             return care_mod.ERROR, f"{res['failed']} song(s) couldn't be changed", title, False
         return care_mod.TAGGED, "", title, True
 
+    def release_genres(release_id: str, known: dict[str, list[str]]) -> list[str]:
+        """The genres of the release a song is tagged with (asked once per album)."""
+        if release_id not in known:
+            try:
+                known[release_id] = album_tags(get_release(release_id)).get("genre") or []
+            except (HTTPException, ProviderError):
+                known[release_id] = []  # MusicBrainz is busy or off: Discogs may still know
+        return known[release_id]
+
+    def care_genres(paths: list[str]) -> int:
+        """Fill in missing genres: from the matched release, else from Discogs by song. Only adds
+        (see core/genrefill.py), as one undoable change. Returns how many songs failed."""
+        releases: dict[str, list[str]] = {}
+        done: dict[str, dict] = {}
+        failed: list[dict] = []
+        with engine.batch() as wb:
+            for rel in paths:
+                if care.mode == "off" or care.paused:
+                    break
+                try:
+                    target = library.resolve(rel)
+                    tags = engine.load_metadata(target).tags
+                    old = tags.get("genre") or []
+                    if not wants_genre(old):
+                        continue
+                    first = lambda k: (tags.get(k) or [""])[0]
+                    rid = first("musicbrainz_albumid")
+                    new = merged(old, release_genres(rid, releases)) if rid else old
+                    if wants_genre(new):
+                        title, artist = clean_title(first("title")), clean_artist(first("artist") or first("albumartist"))
+                        if not (title and artist):
+                            guess_title, guess_artist = song_from_name(rel)
+                            title, artist = title or guess_title, artist or guess_artist
+                        new = merged(new, catalogs.discogs_genres(title, artist))
+                    if new == merged(old, []):
+                        continue
+                    meta = engine.update_tags(target, {"genre": new}, batch=wb)
+                    done[rel] = {"before": {"genre": old}, "after": {"genre": meta.tags.get("genre", [])}}
+                except (MetadataError, LibraryPathError, OSError, ProviderError, LookupError) as exc:
+                    failed.append({"path": rel, "error": library.message(exc)})
+        if done or failed:
+            target_name = f"{len(done)} {'track' if len(done) == 1 else 'tracks'}"
+            activity.add(
+                "edit", f"Added genres to {target_name}" if done else "Couldn't add genres", ok=not failed,
+                files=list(done) + [f["path"] for f in failed],
+                changes=[{"key": "genre", "old": "", "new": "set per track"}] if done else [],
+                errors=failed, undo={"type": "tags", "files": done} if done else None,
+            )
+            lib_index.mark_dirty(done)
+        return len(failed)
+
     def care_one(folder: str) -> None:
         if library.in_readonly_library(folder):
             care.forget(folder)
@@ -126,6 +184,12 @@ def register(app, shared) -> None:
                 title = f"{proposal['release']['title']} · {proposal['release']['artist']}" if proposal.get("release") else ""
             else:
                 status, note, tagged = care_mod.REVIEW, "Its songs have different album names", []
+        if care.genres:
+            # Every song, matched or not: an unsure match says nothing about its genre.
+            bad = care_genres(paths)
+            if bad:
+                also = f"couldn't add a genre to {bad} {'song' if bad == 1 else 'songs'}"
+                status, note = care_mod.REVIEW, f"{note}; {also}" if note else also.capitalize()
         if care.mode == "full" and tagged and loose and (not matched or len(ids) > 1):
             # Loose songs go to their own albums, so different folders are expected. Songs that
             # share an album still never split: if they would, those stay where they are.
@@ -243,7 +307,7 @@ def register(app, shared) -> None:
     def set_library_care(body: LibraryCareIn) -> dict:
         """Choose how Codetta looks after the library (off / tags / full), or pause and resume."""
         require_library()
-        care.set(body.mode, body.paused)
+        care.set(body.mode, body.paused, body.genres)
         care_worker["gen"] += 1
         care_wake.set()  # a running pass notices right away
         if care.mode != "off" and not care.paused:

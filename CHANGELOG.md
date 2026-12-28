@@ -2,6 +2,10 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Auto-match can add missing genres.** Settings → Library → Auto-match → Also add missing genres: songs without a genre get MusicBrainz's genres for their release, or else the styles Discogs lists for the song (when Discogs is connected), matched or not. Genres you have stay as they are; a plain "Electronic" gets the finer style beside it. Each album is one change in Activity, so it can be undone.
+
 ## 0.25.5 (2026-12-27)
 
 - **Covers for your playlists.** Open a playlist and tap its cover to choose a photo or one of its songs' covers. If you save playlists as files, a picture with the same name beside one is used too, as Navidrome does: `Rock.jpeg` next to `Rock.m3u8`. Importing a playlist file brings the picture beside it. Your music apps show the same cover. (#72)

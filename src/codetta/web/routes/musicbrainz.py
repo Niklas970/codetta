@@ -873,6 +873,6 @@ def register(app, shared) -> None:
 
     shared.share(
         refresh_store=refresh_store, refresh_checker=refresh_checker,
-        catalogs=catalogs, mb_apply=mb_apply, mb_identify=mb_identify, mb_preview=mb_preview,
+        catalogs=catalogs, get_release=get_release, mb_apply=mb_apply, mb_identify=mb_identify, mb_preview=mb_preview,
         mb_read=mb_read, mb_search=mb_search, most_common=most_common,
     )

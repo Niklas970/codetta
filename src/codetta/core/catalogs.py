@@ -19,6 +19,8 @@ from collections import OrderedDict
 from collections.abc import Callable
 
 from codetta.core import discogs as discogs_mod
+from codetta.core.genrefill import common_styles
+from codetta.core.genres import genre_key
 from codetta.core.providers import ProviderError
 
 DEEZER_API = "https://api.deezer.com"
@@ -165,6 +167,25 @@ class Catalogs:
         picked = _only_the_artist(rels, album, artist, lambda r: r["title"], lambda r: r["_artist"])[:limit]
         self._remember_covers(picked)
         return picked
+
+    def discogs_genres(self, title: str, artist: str) -> list[str]:
+        """The styles (or, without any, the genres) of the Discogs releases by this artist that
+        list this song. Empty when Discogs is off, has no token or has nothing by the artist."""
+        if not (title and artist and self.enabled("discogs") and self.discogs_token()):
+            return []
+        q = urllib.parse.urlencode({"type": "release", "per_page": "15", "artist": artist, "track": title})
+        data = self._dg("/database/search?" + q) or {}
+        want = genre_key(artist)
+        hits = []
+        for r in data.get("results") or []:
+            if not isinstance(r, dict):
+                continue
+            by = str(r.get("title") or "").split(" - ", 1)[0]
+            # The artist themselves, alone or among several: not just a name that contains theirs.
+            names = [by, *re.split(r"\s*(?:,|&|/|\bfeat\.?|\bft\.?|\bvs\.?)\s*", by, flags=re.I)]
+            if any(genre_key(discogs_mod.clean_name(n)) == want for n in names if n.strip()):
+                hits.append(r)
+        return common_styles([r.get("style") or [] for r in hits]) or common_styles([r.get("genre") or [] for r in hits])
 
     def _deezer_search(self, album: str, artist: str, limit: int) -> list[dict]:
         parts = [f'album:"{album}"' if album else "", f'artist:"{artist}"' if artist else ""]

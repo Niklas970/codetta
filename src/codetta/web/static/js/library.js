@@ -129,18 +129,23 @@ export async function previewFullCare() {
 export async function careSettings() {
   await loadCare();
   const pick = careChoices(care?.mode || "off");
+  const genres = h("input", { type: "checkbox", checked: !!care?.genres });
   const save = h("button", { class: "btn primary", type: "button" }, "Save");
   save.addEventListener("click", async () => {
     if (pick.value() === "full" && care?.mode !== "full" && !(await previewFullCare())) return;
     save.disabled = true;
-    try { care = await api("PUT", "/api/library-care", { mode: pick.value(), paused: false }); toast("Saved", "success"); }
+    try { care = await api("PUT", "/api/library-care", { mode: pick.value(), paused: false, genres: genres.checked }); toast("Saved", "success"); }
     catch (err) { toast(err.message, "error"); }
     finally { save.disabled = false; }
     updateCareSlot();
   });
   return h("div", { class: "set-pad" },
     h("p", { class: "hint set-lead" }, "Codetta goes through your music one album at a time. It only changes an album when it's sure it found the right one, and you can undo anything in Activity."),
-    pick.box, h("div", { class: "set-actions" }, save));
+    pick.box,
+    h("label", { class: "choice" }, genres, h("span", { class: "choice-body" },
+      h("span", { class: "choice-title" }, "Also add missing genres"),
+      h("span", { class: "choice-sub" }, "From MusicBrainz, then Discogs if it's connected. Genres you have stay; next to a plain “Electronic” the finer style is added."))),
+    h("div", { class: "set-actions" }, save));
 }
 
 async function openCare() {
