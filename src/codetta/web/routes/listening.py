@@ -1377,9 +1377,14 @@ def register(app, shared) -> None:
     def in_playlists(paths: list[str] = Query(default=[], max_length=2000)) -> dict:
         """Which of your playlists each of these songs is in."""
         wanted, found = set(paths), {}
+        covers = listening.playlist_cover_keys()
         for pl in listening.playlists():
-            for p in wanted.intersection(pl.paths):
-                found.setdefault(p, []).append(pl.name)
+            here = wanted.intersection(pl.paths)
+            if not here:
+                continue
+            shown = {"id": pl.id, "name": pl.name, "first": pl.paths[0], "cover": playlist_cover_key(pl, covers)}
+            for p in here:
+                found.setdefault(p, []).append(shown)
         return {"playlists": found}
 
     @app.post("/api/yours/rating")

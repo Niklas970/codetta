@@ -5885,3 +5885,19 @@ button.pl-cover { cursor: pointer; position: relative; }
 .track-row .col-lists { color: var(--muted); text-align: left; font-size: 13px; }
 @media (max-width: 1180px) { .track-row .col-lists { display: none; } }
 .no-inbox-tab #inbox-btn, .no-inbox-tab #tab-inbox, .no-inbox-tab .side-inbox { display: none !important; }
+
+/* The playlists a song is in, as small covers; and the header's "Columns" button. */
+.track-row .col-lists { display: flex; align-items: center; gap: 4px; }
+.in-list { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 3px; overflow: hidden; background: var(--hover); color: var(--muted); }
+.in-list img { width: 100%; height: 100%; object-fit: cover; }
+.in-list svg { width: 14px; height: 14px; }
+.in-list-name { overflow: hidden; text-overflow: ellipsis; margin-left: 2px; }
+@media (max-width: 1180px) { .track-row .col-lists { display: none; } }
+.track-row.head [draggable="true"] { cursor: grab; }
+.columns-btn { width: 28px; height: 28px; border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: pointer; font-size: 16px; font-weight: 700; }
+.columns-btn:hover { background: var(--hover); color: var(--text); }
+.columns-row { display: flex; align-items: center; gap: 4px; padding: 3px 10px; }
+.columns-row label { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 130px; cursor: pointer; }
+.columns-row button { width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; color: var(--text); cursor: pointer; }
+.columns-row button:hover:not(:disabled) { background: var(--hover); }
+.columns-row button:disabled { opacity: 0.25; cursor: default; }

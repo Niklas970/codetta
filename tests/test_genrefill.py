@@ -188,5 +188,5 @@ def test_song_lists_know_each_songs_playlists(album_dir, tmp_path):  # noqa: F81
     c = start(album_dir, tmp_path)
     assert c.post("/api/playlists", json={"name": "Party", "paths": [a]}).status_code == 200
     found = c.get("/api/yours/in-playlists", params={"paths": [a, b]}).json()["playlists"]
-    assert found == {a: ["Party"]}
+    assert {p: [pl["name"] for pl in lists] for p, lists in found.items()} == {a: ["Party"]}
     c.__exit__(None, None, None)

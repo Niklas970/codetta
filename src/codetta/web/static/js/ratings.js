@@ -1,8 +1,11 @@
 // Five stars on a song's row (the ratings music apps show), and a button to put it in a playlist.
-import { h, icon } from "./dom.js";
+import { h, icon, setKids } from "./dom.js";
+import { playlistCover } from "./playlistcover.js";
 import { api } from "./api.js";
 import { toast } from "./state.js";
 import { openAddTo } from "./yours.js";
+import { hashFor } from "./browse.js";
+import { yoursKey } from "./yours.js";
 
 const known = new Map(); // path -> 0..5
 const rows = new Map(); // path -> the stars on screen
@@ -76,8 +79,11 @@ async function fetchLists() {
       for (const p of some) {
         const cell = listCells.get(p);
         if (!cell) continue;
-        cell.textContent = (playlists[p] || []).join(", ");
-        cell.title = cell.textContent;
+        const mine = playlists[p] || [];
+        setKids(cell, mine.slice(0, 4).map((pl) => h("a", { class: "in-list", href: hashFor(yoursKey("playlist", pl.id)), title: pl.name,
+          "aria-label": pl.name, onclick: (e) => e.stopPropagation() }, playlistCover(pl, 96))),
+        mine.length === 1 ? h("span", { class: "in-list-name" }, mine[0].name) : null,
+        mine.length > 4 ? h("span", { class: "in-list-more", title: mine.slice(4).map((pl) => pl.name).join(", ") }, `+${mine.length - 4}`) : null);
       }
     } catch { /* stays empty until the list is drawn again */ }
   }

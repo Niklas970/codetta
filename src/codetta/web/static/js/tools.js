@@ -28,11 +28,12 @@ import { albumBackdrop } from "./albumbg.js";
 import { pickImport, quickImportFolder } from "./files.js";
 import { scrubber } from "./scrubber.js";
 import { loadPopular, popularStar } from "./popular.js";
-import { badgesOn, genreColumnOn, listsColumnOn, rateColumnOn, markPlace, qualityBadge, scrobbleItem, yoursLink, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, reordering, yoursHead, yoursView } from "./yours.js";
+import { badgesOn, markPlace, qualityBadge, scrobbleItem, yoursLink, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, reordering, yoursHead, yoursView } from "./yours.js";
 import { addColumnHandles, applyColumnWidths } from "./colresize.js";
 import { renderYoursStats } from "./stats.js";
 import { activityKey, renderActivityPage } from "./activitypage.js";
 import { heartButton } from "./hearts.js";
+import { columnsButton, dragColumn, shownColumns } from "./columns.js";
 import { playlistsCell, ratingCell } from "./ratings.js";
 import { copySelected, pasteSelected } from "./selection.js";
 import { openCoverView } from "./coverview.js";
@@ -743,12 +744,14 @@ export function renderTracks() {
     h("div", { "data-col": "title" }, "Title"),
     h("div", { class: "col-artist", "data-col": "artist" }, "Artist"),
     h("div", { class: "col-album", "data-col": "album" }, "Album"),
-    genreColumnOn() ? h("div", { class: "col-genre", "data-col": "genre" }, "Genre") : null,
-    listsColumnOn() ? h("div", { class: "col-lists" }, "Playlists") : null,
-    rateColumnOn() ? h("div", { class: "col-rate" }, "Rating") : null,
+    shownColumns().map((id) => dragColumn({
+      genre: () => h("div", { class: "col-genre", "data-col": "genre" }, "Genre"),
+      lists: () => h("div", { class: "col-lists" }, "Playlists"),
+      rate: () => h("div", { class: "col-rate" }, "Rating"),
+    }[id](), id, renderTracks)),
     h("div", { class: "col-fmt" }, "Format"),
     h("div", { class: "col-dur" }, "Time"),
-    h("div", { class: "col-play" }),
+    h("div", { class: "col-play" }, columnsButton(renderTracks, popMenu)),
   );
   const discs = discInfo();
   els.tracks.classList.toggle("multi-disc", !!discs);
@@ -772,11 +775,13 @@ export function renderTracks() {
   els.tracks.classList.toggle("album-view", albumView); // on a phone: number, title and time, and a tap plays
   els.tracks.classList.toggle("in-home", !!f.yours); // every song's heart shows beside its title
   const col = (show, width) => (show ? [width] : []);
-  const genreCol = col(genreColumnOn(), "minmax(0, var(--w-genre))");
+  // Optional columns, in the chosen order; a narrower screen keeps only the genre.
+  const extras = (wide) => shownColumns().flatMap((id) => (id === "genre" ? ["minmax(0, var(--w-genre))"]
+    : !wide ? [] : id === "rate" ? ["150px"] : ["minmax(0, 1fr)"]));
   // The number column is as wide as its longest number: 1000 songs in a playlist still read in full.
   const digits = Math.max(2, ...tracks.map((t) => String(yoursPosition(t) ?? trackNo(first(t, "tracknumber"))).length));
   const cols = (withAlbum) => ["44px", `${Math.max(40, digits * 10 + 18)}px`, ...col(!oneAlbum, "48px"), "minmax(0, var(--w-title))", ...col(!sameArtist, "minmax(0, var(--w-artist))"),
-    ...col(!oneAlbum && withAlbum, "minmax(0, var(--w-album))"), ...genreCol, ...col(listsColumnOn() && withAlbum, "minmax(0, 1fr)"), ...col(rateColumnOn() && withAlbum, "150px"), ...col(!oneFormat, "76px"), `${60 + marksWidth()}px`, "56px"].join(" ");
+    ...col(!oneAlbum && withAlbum, "minmax(0, var(--w-album))"), ...extras(withAlbum), ...col(!oneFormat, "76px"), `${60 + marksWidth()}px`, "56px"].join(" ");
   applyColumnWidths(els.tracks);
   addColumnHandles(els.tracks, head);
   els.tracks.style.setProperty("--cols", cols(true));
@@ -907,9 +912,11 @@ function trackRow(t, { oneAlbum, albumArtist, disc, editing }) {
       title ? h("span", { class: "fname", translate: "no", dir: "auto" }, t.name) : null), // the file itself, at a glance
     h("div", { class: "col-artist", translate: t.error ? null : "no" }, t.error ? t.error : artist ? artistButton(artist, t.tags.artist || []) : ""),
     h("div", { class: "col-album", translate: "no" }, album),
-    genreColumnOn() ? h("div", { class: "col-genre", translate: "no", title: (t.tags.genre || []).join(", ") }, (t.tags.genre || []).join(", ")) : null,
-    listsColumnOn() ? (t.error ? h("div", { class: "col-lists" }) : playlistsCell(t.path)) : null,
-    rateColumnOn() ? (t.error ? h("div", { class: "col-rate" }) : ratingCell(t.path, title || t.name)) : null,
+    shownColumns().map((id) => ({
+      genre: () => h("div", { class: "col-genre", translate: "no", title: (t.tags.genre || []).join(", ") }, (t.tags.genre || []).join(", ")),
+      lists: () => (t.error ? h("div", { class: "col-lists" }) : playlistsCell(t.path)),
+      rate: () => (t.error ? h("div", { class: "col-rate" }) : ratingCell(t.path, title || t.name)),
+    }[id]())),
     h("div", { class: "col-fmt" }, t.format ? h("span", { class: "badge" }, fmtLabel(t.format)) : ""),
     h("div", { class: `col-dur${marks.right.length ? " has-marks" : ""}` }, marks.right.length ? h("span", { class: "row-marks" }, marks.right) : null,
       h("span", { class: "dur-text" }, fmtDuration(t.duration))),
