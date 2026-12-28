@@ -1446,7 +1446,7 @@ input[type="text"], input:not([type]), select, textarea {
 #folders.nav-forward, #folders.nav-back { animation-delay: 20ms; }
 #tracks.nav-forward, #tracks.nav-back, #tracks.nav-fade { animation-delay: 40ms; }
 /* Keep content readable on very wide monitors. */
-.browser > * { max-width: 1200px; margin-left: auto; margin-right: auto; }
+.browser > * { max-width: 1800px; margin-left: auto; margin-right: auto; }
 
 /* While a slow folder loads, the current one stays visible, just dimmed. */
 .browser > * { transition: opacity var(--dur) ease; }
