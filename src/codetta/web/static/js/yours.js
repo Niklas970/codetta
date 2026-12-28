@@ -122,6 +122,26 @@ export function setGenreColumnOn(on) {
   try { localStorage.setItem(GENRE_KEY, on ? "on" : "off"); } catch { /* private mode */ }
 }
 
+// How wide the song lists' text columns are: one letter per column (n narrow, m normal, w wide).
+const WIDTHS_KEY = "codetta-column-widths";
+export const COLUMNS = [["title", "Title", 2.2], ["artist", "Artist", 1.4], ["album", "Album", 1.4], ["genre", "Genre", 1.2]];
+const WIDTH_FACTORS = { n: 0.6, m: 1, w: 1.7 };
+function columnLetters() {
+  let saved = "";
+  try { saved = localStorage.getItem(WIDTHS_KEY) || ""; } catch { /* private mode */ }
+  return COLUMNS.map((_, i) => (WIDTH_FACTORS[saved[i]] ? saved[i] : "m"));
+}
+export function columnWidth(id) { return columnLetters()[COLUMNS.findIndex((c) => c[0] === id)]; }
+export function columnFr(id) {
+  const [, , base] = COLUMNS.find((c) => c[0] === id);
+  return Math.round(base * WIDTH_FACTORS[columnWidth(id)] * 100) / 100;
+}
+export function setColumnWidth(id, letter) {
+  const letters = columnLetters();
+  letters[COLUMNS.findIndex((c) => c[0] === id)] = letter;
+  try { localStorage.setItem(WIDTHS_KEY, letters.join("")); } catch { /* private mode */ }
+}
+
 const BADGES_KEY = "codetta-quality-badges";
 let cachedBadges = null;
 window.addEventListener("storage", (e) => { if (e.key === BADGES_KEY || e.key === null) cachedBadges = null; });

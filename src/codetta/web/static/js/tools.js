@@ -28,7 +28,7 @@ import { albumBackdrop } from "./albumbg.js";
 import { pickImport, quickImportFolder } from "./files.js";
 import { scrubber } from "./scrubber.js";
 import { loadPopular, popularStar } from "./popular.js";
-import { badgesOn, genreColumnOn, markPlace, qualityBadge, scrobbleItem, yoursLink, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, reordering, yoursHead, yoursView } from "./yours.js";
+import { badgesOn, columnFr, genreColumnOn, markPlace, qualityBadge, scrobbleItem, yoursLink, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, reordering, yoursHead, yoursView } from "./yours.js";
 import { renderYoursStats } from "./stats.js";
 import { activityKey, renderActivityPage } from "./activitypage.js";
 import { heartButton } from "./hearts.js";
@@ -768,9 +768,9 @@ export function renderTracks() {
   els.tracks.classList.toggle("album-view", albumView); // on a phone: number, title and time, and a tap plays
   els.tracks.classList.toggle("in-home", !!f.yours); // every song's heart shows beside its title
   const col = (show, width) => (show ? [width] : []);
-  const genreCol = col(genreColumnOn(), "minmax(0, 1.2fr)");
-  const cols = (withAlbum) => ["44px", "40px", ...col(!oneAlbum, "48px"), "minmax(0, 2.2fr)", ...col(!sameArtist, "minmax(0, 1.4fr)"),
-    ...col(!oneAlbum && withAlbum, "minmax(0, 1.4fr)"), ...genreCol, ...col(!oneFormat, "76px"), `${60 + marksWidth()}px`, "56px"].join(" ");
+  const genreCol = col(genreColumnOn(), `minmax(0, ${columnFr("genre")}fr)`);
+  const cols = (withAlbum) => ["44px", "40px", ...col(!oneAlbum, "48px"), `minmax(0, ${columnFr("title")}fr)`, ...col(!sameArtist, `minmax(0, ${columnFr("artist")}fr)`),
+    ...col(!oneAlbum && withAlbum, `minmax(0, ${columnFr("album")}fr)`), ...genreCol, ...col(!oneFormat, "76px"), `${60 + marksWidth()}px`, "56px"].join(" ");
   els.tracks.style.setProperty("--cols", cols(true));
   els.tracks.style.setProperty("--cols-mid", cols(false));
 

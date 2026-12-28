@@ -12,7 +12,7 @@ import { layoutChoice, setLayout } from "./appmode.js";
 import { setYoursMenu, yoursMenu } from "./files.js";
 import { isPhone, folderView, setFolderView } from "./tools.js";
 import { setAdvanced, stopLogPolling } from "./editor.js";
-import { MARK_PLACES, badgesOn, genreColumnOn, markPlace, setBadgesOn, setGenreColumnOn, setMarkPlace } from "./yours.js";
+import { COLUMNS, MARK_PLACES, badgesOn, columnFr, columnWidth, genreColumnOn, setColumnWidth, markPlace, setBadgesOn, setGenreColumnOn, setMarkPlace } from "./yours.js";
 import { folderCache } from "./browse.js";
 import { AUTOPLAY_MODES, autoplayMode, autoplayModes, autoplayOn, setAutoplay, setAutoplayMode } from "./player.js";
 import { MOTION_MODES, motionMode, motionModes, setMotionMode } from "./motion.js";
@@ -76,6 +76,29 @@ function toggle(on, onChange) {
   const input = h("input", { type: "checkbox", role: "switch", checked: on });
   input.addEventListener("change", () => onChange(input.checked));
   return input;
+}
+
+// A small picture of a song list's header and two songs, in the chosen widths.
+const PREVIEW = { title: ["Sandstorm", "Around the World"], artist: ["Darude", "Daft Punk"],
+  album: ["Before the Storm", "Homework"], genre: ["Trance", "House"] };
+const preview = h("div", { class: "col-preview", "aria-hidden": "true" });
+function drawColumnPreview() {
+  const shown = COLUMNS.filter(([id]) => id !== "genre" || genreColumnOn());
+  preview.style.gridTemplateColumns = shown.map(([id]) => `minmax(0, ${columnFr(id)}fr)`).join(" ");
+  setKids(preview, shown.map(([, label]) => h("strong", {}, label)),
+    [0, 1].map((i) => shown.map(([id]) => h("span", { translate: "no" }, PREVIEW[id][i]))));
+}
+
+function columnSettings() {
+  drawColumnPreview();
+  return h("div", { class: "set-row col-widths", "data-keys": "column width narrow wide title artist album genre song list table preview" },
+    h("span", { class: "switch-text" },
+      h("span", { class: "switch-title" }, "Column widths"),
+      h("span", { class: "switch-sub" }, "How much room each column gets in song lists. The picture shows the result.")),
+    preview,
+    COLUMNS.map(([id, label]) => h("div", { class: "col-width-row" }, h("span", {}, label),
+      segmented(`${label} column width`, [["n", "Narrow"], ["m", "Normal"], ["w", "Wide"]], columnWidth(id),
+        (v) => { setColumnWidth(id, v); drawColumnPreview(); }))));
 }
 
 // ---- What each section draws (the rest is markup in index.html, filled by its own module) -------------
@@ -174,7 +197,8 @@ function drawListening() {
       toggle(badgesOn(), setBadgesOn), { keys: "audio quality badges hi-res hires lossless bitrate flac mp3 format" }),
     // Each mark on its own: beside the title (Apple Music's way) or lined up on the right by the time.
     row("Genre column", "A genre column in the Library's and Home's song lists, on wide enough screens.",
-      toggle(genreColumnOn(), setGenreColumnOn), { keys: "genre column song list table" }),
+      toggle(genreColumnOn(), (on) => { setGenreColumnOn(on); drawColumnPreview(); }), { keys: "genre column song list table" }),
+    columnSettings(),
     row("Hearts in song lists", "Beside the title, or lined up on the right by the time.",
       segmented("Hearts in song lists", MARK_PLACES, markPlace("heart"), (v) => setMarkPlace("heart", v)),
       { keys: "heart favourite song row position right column title align" }),
