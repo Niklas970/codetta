@@ -1,4 +1,4 @@
-// Sorting a playlist's page: by title, artist, genre, rating, release date or plays. It changes what you see
+// Sorting a playlist's page: by title, artist, genre, rating, date added, release date or plays. It changes what you see
 // (and what Play follows), never the playlist itself, until you save the order. Each playlist remembers its own.
 
 import { ask, h, icon } from "./dom.js";
@@ -12,6 +12,7 @@ const SORTS = {
   artist: { label: "Artist", order: "A to Z", turned: "Z to A", icon: "user", text: (t) => first(t, "artist") },
   genre: { label: "Genre", order: "A to Z", turned: "Z to A", icon: "note", text: (t) => first(t, "genre") },
   rating: { label: "Rating", order: "Best first", turned: "Worst first", icon: "star", number: (t, d) => d.ratings?.[t.path] },
+  added: { label: "Date added", order: "Newest first", turned: "Oldest first", icon: "plus", number: (t, d) => d.added?.[t.path] },
   released: { label: "Release date", order: "Newest first", turned: "Oldest first", icon: "disc", text: (t) => first(t, "date"), down: true },
   played: { label: "Most played", order: "Most played first", turned: "Least played first", icon: "plays", number: (t, d) => d.plays?.[t.path] },
 };

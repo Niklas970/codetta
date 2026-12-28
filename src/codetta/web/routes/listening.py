@@ -1233,6 +1233,13 @@ def register(app, shared) -> None:
         listening.set_pref("custom_mixes", [r.dump() for r in recipes() if r.slot != slot])
         return get_custom_mixes()
 
+    def added_dates(paths: list[str]) -> dict[str, float]:
+        """When each of these songs arrived in the library (for sorting a playlist by Date added)."""
+        from codetta.core.subsonic import make_id
+
+        cat = shared.music_catalog.get()
+        return {p: s.added for p in paths if (s := cat.songs.get(make_id("s", p)))}
+
     @app.get("/api/yours")
     def yours(view: str = Query("", max_length=20), id: int = Query(0, ge=0),
               genre: str = Query("", max_length=300), album: str = Query("", max_length=2000),
@@ -1319,7 +1326,8 @@ def register(app, shared) -> None:
                 raise HTTPException(404, "That playlist is gone")
             paths, name = pl.paths, pl.name
             extra = {"cover": playlist_cover_key(pl), "own_cover": pl.id in listening.playlist_cover_keys(),
-                     "ratings": {p: songs[p].rating for p in pl.paths if p in songs and songs[p].rating}}
+                     "ratings": {p: songs[p].rating for p in pl.paths if p in songs and songs[p].rating},
+                     "added": added_dates(pl.paths)}
         else:
             raise HTTPException(404, "Nothing here")
         paths = existing(paths)
