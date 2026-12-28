@@ -84,7 +84,7 @@ def test_artists_own_genres_and_lastfm_tags():
 
 def start(album_dir, tmp_path, **kwargs):  # noqa: F811
     settings = dict(music_dir=album_dir, config_dir=tmp_path / "config", care_pause_seconds=0.01,
-                    care_retry_seconds=0.05)
+                    care_retry_seconds=0.05, discogs_token="secret")
     app = create_app(Settings(**settings), fetch_art=lambda url: None, **{"fetch_mb": FakeMB(), **kwargs})
     c = TestClient(app)
     c.__enter__()
@@ -166,4 +166,18 @@ def test_one_busy_song_does_not_stop_the_other_loose_songs(album_dir, tmp_path):
     wait_done(c, timeout=60)
     # Each loose song is looked up as a song (not as an album of one), and Bravo still gets its turn.
     assert any("/recording?" in url and "Bravo" in url for url in calls)
+    c.__exit__(None, None, None)
+
+
+def test_a_busy_musicbrainz_does_not_hold_back_genres(album_dir, tmp_path):  # noqa: F811
+    bare = song(album_dir, "a.flac")
+
+    def always_busy(url):
+        raise ProviderError("MusicBrainz is busy right now. Try again in a moment.")
+
+    c = start(album_dir, tmp_path, fetch_mb=always_busy, fetch_discogs=discogs)
+    c.put("/api/connections", json={"enabled": {"musicbrainz": True, "discogs": True}})
+    c.put("/api/library-care", json={"mode": "tags", "genres": True})
+    wait_done(c, timeout=60)
+    assert c.get("/api/track", params={"path": bare}).json()["tags"]["genre"] == ["Hardstyle"]
     c.__exit__(None, None, None)

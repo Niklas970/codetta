@@ -353,10 +353,12 @@ def register(app, shared) -> None:
                         care_one(folder)
                     except HTTPException as exc:
                         care.record(folder, care_mod.ERROR, str(exc.detail))
-                        if isinstance(exc.__cause__, ProviderError):
+                        busy = isinstance(exc.__cause__, ProviderError)
+                        if busy:
                             tries[folder] = tries.get(folder, 0) + 1
-                            if care.genres and tries[folder] >= BUSY_TRIES:  # no match, but a genre still can be had
-                                care_genres(audio_files(library, folder, False, 500))
+                        # No match (yet), but a genre still can be had: don't wait for MusicBrainz.
+                        if care.genres and (not busy or tries[folder] == 1):
+                            care_genres(audio_files(library, folder, False, 500))
                     except Exception as exc:  # noqa: BLE001 - one album never stops the rest
                         log.warning("Auto-match: %s: %s", folder, exc)
                         care.record(folder, care_mod.ERROR, "Something went wrong with this album")
