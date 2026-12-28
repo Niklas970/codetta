@@ -122,24 +122,30 @@ export function setGenreColumnOn(on) {
   try { localStorage.setItem(GENRE_KEY, on ? "on" : "off"); } catch { /* private mode */ }
 }
 
-// How wide the song lists' text columns are: one letter per column (n narrow, m normal, w wide).
+// How wide the song lists' text columns are, as shares of the room ("2.2,1.4,1.4,1.2" in this order).
+// Dragged in a list's header, or picked in Settings.
 const WIDTHS_KEY = "codetta-column-widths";
 export const COLUMNS = [["title", "Title", 2.2], ["artist", "Artist", 1.4], ["album", "Album", 1.4], ["genre", "Genre", 1.2]];
 const WIDTH_FACTORS = { n: 0.6, m: 1, w: 1.7 };
-function columnLetters() {
-  let saved = "";
-  try { saved = localStorage.getItem(WIDTHS_KEY) || ""; } catch { /* private mode */ }
-  return COLUMNS.map((_, i) => (WIDTH_FACTORS[saved[i]] ? saved[i] : "m"));
+const share = (n) => Math.round(n * 100) / 100;
+function savedWidths() {
+  let saved = [];
+  try { saved = (localStorage.getItem(WIDTHS_KEY) || "").split(","); } catch { /* private mode */ }
+  return COLUMNS.map(([, , base], i) => (Number(saved[i]) > 0 ? Number(saved[i]) : base));
 }
-export function columnWidth(id) { return columnLetters()[COLUMNS.findIndex((c) => c[0] === id)]; }
-export function columnFr(id) {
+export function columnFr(id) { return savedWidths()[COLUMNS.findIndex((c) => c[0] === id)]; }
+export function setColumnFr(widths) { // {id: share}; the others stay
+  const saved = savedWidths();
+  const all = COLUMNS.map(([id], i) => share(widths[id] ?? saved[i]));
+  try { localStorage.setItem(WIDTHS_KEY, all.join(",")); } catch { /* private mode */ }
+}
+export function columnWidth(id) { // the preset it matches, or "" after dragging
   const [, , base] = COLUMNS.find((c) => c[0] === id);
-  return Math.round(base * WIDTH_FACTORS[columnWidth(id)] * 100) / 100;
+  return Object.keys(WIDTH_FACTORS).find((k) => share(base * WIDTH_FACTORS[k]) === columnFr(id)) || "";
 }
 export function setColumnWidth(id, letter) {
-  const letters = columnLetters();
-  letters[COLUMNS.findIndex((c) => c[0] === id)] = letter;
-  try { localStorage.setItem(WIDTHS_KEY, letters.join("")); } catch { /* private mode */ }
+  const [, , base] = COLUMNS.find((c) => c[0] === id);
+  setColumnFr({ [id]: base * WIDTH_FACTORS[letter] });
 }
 
 const BADGES_KEY = "codetta-quality-badges";

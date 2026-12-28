@@ -5861,3 +5861,11 @@ button.pl-cover { cursor: pointer; position: relative; }
 .col-preview strong { border-bottom: 1.5px solid var(--text); padding-bottom: 3px; }
 .col-preview span { color: var(--muted); }
 .col-width-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+/* Drag handle between two column headers. */
+.track-row.head [data-col] { position: relative; }
+.col-grip { position: absolute; top: -8px; bottom: -8px; right: 2px; width: 11px; cursor: col-resize; touch-action: none; }
+.col-grip::after { content: ""; position: absolute; top: 0; bottom: 0; left: 5px; width: 1.5px; background: var(--border-strong); }
+.col-grip:hover::after, .col-grip:active::after, .col-grip:focus-visible::after { background: var(--spot); width: 3px; left: 4px; }
+/* The last text column has nothing to share with. */
+.track-row.head [data-col]:not(:has(~ [data-col])) .col-grip { display: none; }
